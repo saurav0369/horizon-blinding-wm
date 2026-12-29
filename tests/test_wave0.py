@@ -1,5 +1,10 @@
+import io
+import json
+import sys
 import time
+import zipfile
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -12,6 +17,11 @@ from src.models import world_models as W
 from src.seeding import seed_everything
 from src.theory import linear_analysis as L
 from src.train import TrainConfig, train
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import prepare_cloud_data as D
+import run_cloud_gate as G
+import visual_check as V
 
 U, S = L.default_modes()
 
@@ -169,14 +179,45 @@ def test_high_mode_background_rank_exceeds_latent_width():
 
 
 def test_dataset_is_bounded_deterministic_and_windows_stay_in_episode():
-    a, b = (E.collect(E.EnvConfig(distractor_mode="low"), 1000, 3) for _ in range(2))
+    cfg = E.EnvConfig(distractor_mode="low", process_noise=0.0)
+    a, b = (E.collect(cfg, 1000, 3) for _ in range(2))
     assert all(np.array_equal(getattr(a, k), getattr(b, k)) for k in ("frames", "states", "actions", "latents"))
     assert len(a.states) == 1000
     assert np.abs(a.states[:, 2]).max() <= E.THETA_LIMIT and np.abs(a.states[:, 0]).max() <= E.X_LIMIT
     t = a.windows(4)
     assert (a.episode[t - 1] == a.episode[t + 4]).all()
-    nxt = E.physics_step(a.states[t], a.actions[t].astype(float), E.EnvConfig())
-    assert np.abs(nxt - a.states[t + 1]).max() < 1e-6
+    nxt = E.physics_step(a.states[t].astype(float), a.actions[t].astype(float), cfg)
+    assert np.abs(nxt - a.states[t + 1]).max() < 1e-5      # states are stored as float32
+
+
+def test_window_count_is_reached_and_npz_round_trip_is_exact(tmp_path):
+    cfg = E.EnvConfig(distractor_mode="low")
+    assert (cfg.frame_skip, cfg.process_noise, cfg.distractor_contrast) == (3, 0.10, 0.35)
+    d = E.collect(cfg, seed=4, min_windows=700, window_horizon=8)
+    t = d.windows(8)
+    assert 700 <= len(t) < 760 and d.info["n_windows"]["8"] == len(t)
+    # count again without windows(): each run of n rows holds n - 9 windows (one past frame, eight future)
+    cuts = np.flatnonzero(np.diff(d.episode)) + 1
+    lengths = np.diff(np.r_[0, cuts, len(d.episode)])
+    assert len(t) == np.maximum(lengths - 9, 0).sum() and lengths.min() >= 10
+    assert (d.episode[t - 1] == d.episode[t + 8]).all()
+    d.save(tmp_path / "d.npz")
+    r = E.Dataset.load(tmp_path / "d.npz")
+    for k in ("frames", "states", "actions", "latents", "episode", "dones"):
+        x, y = getattr(d, k), getattr(r, k)
+        assert x.dtype == y.dtype and np.array_equal(x, y), k
+    assert r.frames.dtype == np.uint8 and r.states.dtype == np.float32
+    assert r.info == json.loads(json.dumps(d.info)) and np.array_equal(r.windows(8), t)
+
+
+def test_cart_pole_is_visible_and_the_background_stays_high_rank():
+    cfg = E.EnvConfig(distractor_mode="high")
+    d = E.collect(cfg, 15600, 0)
+    assert 0.15 <= V.motion_share(d, cfg) <= 0.25
+    r, _ = V.pixel_probe(d, d.states, x_max=V.X_CENTRAL)
+    assert r.min() > 0.90, r
+    q, rho = V.pixel_probe(d, d.latents)
+    assert (q > 0.9).sum() >= 64 and np.median(rho[q > 0.9]) == pytest.approx(cfg.lam_s, abs=0.02)
 
 
 def test_distractors_are_ar1_with_the_configured_pole():
@@ -188,12 +229,15 @@ def test_distractors_are_ar1_with_the_configured_pole():
 
 
 def test_angular_velocity_needs_two_frames():
-    """Ridge on raw pixels: the 9-channel input reveals thetadot, one frame does not."""
+    """Ridge on raw pixels: the 9-channel input reveals thetadot, one frame does not.
+
+    One 20 ms step: over a longer step the start angle is a small part of the final
+    one, so theta itself would give thetadot away."""
     n = 1800
     rng = np.random.default_rng(0)
     s = rng.uniform(-1, 1, (n, 4)) * np.array([0.1, 0.3, 0.1, 1.0])
     bg = np.full((n, 3, 64, 64), 0.6, np.float32)
-    nxt = E.physics_step(s, rng.uniform(-1, 1, n), E.EnvConfig())
+    nxt = E.physics_step(s, rng.uniform(-1, 1, n), E.EnvConfig(frame_skip=1))
     f0, f1 = E.render(s, bg), E.render(nxt, bg)
     obs = W.make_obs(torch.from_numpy(f0), torch.from_numpy(f1)).numpy()
     pool = lambda x: x.reshape(n, x.shape[1], 32, 2, 32, 2).mean((3, 5)).reshape(n, -1)
@@ -285,7 +329,7 @@ def test_scopes_differ_when_variance_changes_along_the_window(reg):
     """Frames with variance 0.5 and 1.5: white when pooled, not white at any step."""
     torch.manual_seed(0)
     z = torch.randn(20000, 2, 4) * torch.tensor([0.5, 1.5]).sqrt()[None, :, None]
-    per, first, pool = (float(reg(W.scoped(z, s))) for s in W.SCOPES)
+    per, first, pool = (float(reg(W.scoped(z, s))) for s in ("per_step", "first_frame", "pooled"))
     assert pool < 0.2 * per and pool < 0.2 * first
     one = torch.stack([reg(z[:, h]) for h in (0, 1)]).mean()
     assert per == pytest.approx(float(one), rel=0.2 if reg is W.sigreg else 1e-4)
@@ -323,8 +367,11 @@ def test_refit_and_lqr_on_a_known_linear_latent():
     rng = np.random.default_rng(0)
     T = np.linalg.qr(rng.normal(size=(4, 4)))[0]
     s, a = rng.normal(size=(500, 4)), rng.uniform(-1, 1, 500)
-    Ar, Br, full = P.refit_dynamics(s @ T.T, a, (s @ A.T + a[:, None] * B.T) @ T.T)
-    assert full and P.pole_error(Ar, E.true_unstable_pole(cfg))["pole_error"] < 1e-6
+    fit = lambda ridge: P.refit_dynamics(s @ T.T, a, (s @ A.T + a[:, None] * B.T) @ T.T, ridge)
+    err = lambda m: P.pole_error(m[0], E.true_unstable_pole(cfg))["pole_error"]
+    assert err(fit(1e-10)) < 1e-6 and err(fit(1e-4)) < 5e-4      # exact without a penalty, close with it
+    Ar, Br, full = fit(1e-4)
+    assert full
     K, how = P.lqr_gain(Ar, Br)
     assert how == "dare"
     r = P.run_rollouts(lambda p, c, st: -((st @ T.T) @ K.T)[:, 0], cfg, 50, 300, needs_frames=False)
@@ -332,11 +379,51 @@ def test_refit_and_lqr_on_a_known_linear_latent():
 
 
 def test_reference_controllers():
-    r = P.reference_controllers(E.EnvConfig(), 50, 300)
+    r = P.reference_controllers(E.EnvConfig(frame_skip=1, process_noise=0.0), 50, 300)
     assert r["true_state_lqr"]["lqr_success_rate"] == r["true_state_lqr"]["lqr_held_rate"] == 1.0
     z = r["zero_action"]
     # the end-state rule is fooled by a free pole that swings round; held_rate is not
     assert z["lqr_held_rate"] == 0.0 and z["lqr_success_rate"] > 0 and z["lqr_mfs"] < 0.7
+
+
+def _oracle_lqr(scale, noise, gain):
+    """z = Q [scale * s, d] with 60 AR(1) distractors and a random 64 x 64 rotation Q.
+    Identify the dynamics from exploratory data, design with gain(A, B, Z), run 100 trials."""
+    cfg = E.EnvConfig(distractor_mode="none")
+    assert cfg.frame_skip == 3
+    rng, lam = np.random.default_rng(0), cfg.lam_s
+    Q = np.linalg.qr(rng.normal(size=(64, 64)))[0]
+    s, a, _, ep, _ = E.simulate(cfg, 1, min_windows=5000)
+    new = np.r_[True, ep[1:] != ep[:-1]]
+    e = rng.standard_normal((len(s), 60))
+    d = e.copy()
+    for i in np.flatnonzero(~new):
+        d[i] = lam * d[i - 1] + np.sqrt(1 - lam ** 2) * e[i]
+    sd = s.std(0)
+    enc = lambda s, d: np.hstack([scale * (s + noise * sd * rng.standard_normal(s.shape)), d]) @ Q.T
+    Z, t = enc(s, d), np.flatnonzero(~new[1:])
+    A, B, _ = P.refit_dynamics(Z[t], a[t], Z[t + 1])
+    K = gain(A, B, Z[t])
+    bg = [rng.standard_normal((100, 60))]
+
+    def policy(prev, cur, state):
+        bg[0] = lam * bg[0] + np.sqrt(1 - lam ** 2) * rng.standard_normal((100, 60))
+        return -(enc(state, bg[0]) @ K.T)[:, 0]
+    pole = P.pole_error(A, E.true_unstable_pole(cfg))["pole_error"]
+    return P.run_rollouts(policy, cfg, 100, 300, needs_frames=False)["lqr_held_rate"], pole
+
+
+def test_latent_lqr_holds_the_pole_from_a_rotated_64d_oracle():
+    held, pole_error = _oracle_lqr(1.0, 0.0, lambda A, B, Z: P.latent_lqr_gain(A, B, Z)[0])
+    assert held >= 0.90 and pole_error < 0.02
+
+
+def test_latent_lqr_does_not_depend_on_the_scale_of_the_state_directions():
+    """State directions at 1% of the distractor scale, as in a nearly collapsed encoder.
+    Q = I in raw latent coordinates loses the pole here, so this check can fail."""
+    white = lambda A, B, Z: P.latent_lqr_gain(A, B, Z)[0]
+    assert _oracle_lqr(0.01, 0.1, white)[0] >= 0.90
+    assert _oracle_lqr(0.01, 0.1, lambda A, B, Z: P.lqr_gain(A, B)[0])[0] < 0.80
 
 
 def test_lqr_survives_an_uncontrollable_unstable_mode():
@@ -385,3 +472,55 @@ def test_cpu_training_is_deterministic_and_evaluates():
 def test_fp16_training_on_cuda(mode):
     _, info = _train("cuda", mode)
     assert np.isfinite(info["history"][-1]["total"]) and info["skipped_amp_steps"] < info["steps"]
+
+
+# ------------------------------------------------------------ cloud scripts
+def test_default_scope_is_the_first_frame():
+    assert W.ModelConfig().sigreg_scope == W.SCOPES[0] == "first_frame"
+
+
+def test_shards_split_every_job_once_and_evenly():
+    jobs = G.jobs_for("gate", [1, 8], range(5), [20.0])
+    assert len(jobs) == 24 and len({j["name"] for j in jobs}) == 24
+    parts = [G.shard(jobs, k, 2) for k in (0, 1)]
+    assert sorted(j["name"] for p in parts for j in p) == sorted(j["name"] for j in jobs)
+    load = [sum(j["cost"] for j in p) for p in parts]
+    assert max(load) < 1.05 * min(load)
+    assert len(G.jobs_for("calib", [1, 8], [0], [5.0, 20.0])) == 6
+
+
+def _fake_run(path, weight, H, frob, r2):
+    path.write_text(json.dumps(dict(args=dict(reg_weight=weight, horizon=H), metrics=dict(
+        whitening=dict(cov_frob_err=frob), encoder_retention=dict(r2_unstable=r2)))))
+
+
+def test_weight_choice_requires_whitening_at_every_horizon(tmp_path):
+    f = lambda w, H, frob, r2: _fake_run(tmp_path / f"jepa_sigreg_H{H}_d64_s0_w{w:g}.json", w, H, frob, r2)
+    f(5.0, 1, 0.2, 0.9); f(5.0, 8, 0.5, 0.9)
+    assert G.pick_weight(tmp_path)[0] is None          # 5 fails at H = 8
+    f(20.0, 1, 0.3, 0.4); f(20.0, 8, 0.3, 0.1)
+    f(50.0, 1, 0.1, 0.2); f(50.0, 8, 0.1, 0.8)
+    assert G.pick_weight(tmp_path)[0] == 20.0          # most retained at the shortest horizon
+
+
+def test_first_h5_is_found_inside_a_nested_zip():
+    payload = b"\x89HDF\r\n\x1a\n" + np.random.default_rng(0).bytes(200_000)
+    for method in (zipfile.ZIP_DEFLATED, zipfile.ZIP_STORED):
+        inner, outer = io.BytesIO(), io.BytesIO()
+        with zipfile.ZipFile(inner, "w", method) as z:
+            z.writestr("notes.txt", "x" * 1000)
+            z.writestr("a/push.h5", payload)
+        with zipfile.ZipFile(outer, "w", zipfile.ZIP_STORED) as z:
+            z.writestr("inner.zip", inner.getvalue())
+        assert D.first_h5(io.BytesIO(outer.getvalue()))[:2] == ("a/push.h5", payload)
+    with pytest.raises(RuntimeError):
+        D.first_h5(io.BytesIO(outer.getvalue()[:100_000]))
+
+
+def test_mit_check_logs_a_failure_and_does_not_raise(tmp_path, monkeypatch):
+    def refuse(*a, **k):
+        raise OSError("no network")
+    monkeypatch.setattr(D.urllib.request, "urlopen", refuse)
+    D.check_mit(tmp_path)
+    r = json.loads((tmp_path / "mit_pushing_check.json").read_text())
+    assert not r["ok"] and r["stage"] == "open page" and "no network" in r["error"]

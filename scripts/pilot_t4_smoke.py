@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 import torch
 
-from src.envs.distractor_cartpole import EnvConfig, collect
+from src.envs.distractor_cartpole import Dataset, EnvConfig, collect
 from src.eval.probes_and_lqr import evaluate
 from src.models.world_models import MODES, REG_TYPES, SCOPES, ModelConfig
 from src.seeding import seed_everything
@@ -24,7 +24,13 @@ def parse():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--mode", choices=MODES, default="jepa_sigreg")
     p.add_argument("--epochs", type=int, default=50)
-    p.add_argument("--n-transitions", type=int, default=20000)
+    p.add_argument("--min-windows", type=int, default=15000, help="collect until this many valid windows exist")
+    p.add_argument("--n-transitions", type=int, default=None, help="stop at a row count instead of --min-windows")
+    p.add_argument("--window-horizon", type=int, default=8,
+                   help="H that every counted window and training anchor must fit; keep it fixed across a horizon sweep")
+    p.add_argument("--save-dataset", default=None, help="write the training data to this .npz")
+    p.add_argument("--load-dataset", default=None, help="read the training data from this .npz")
+    p.add_argument("--load-eval-dataset", default=None, help="read the held-out data from this .npz")
     p.add_argument("--horizon", type=int, default=4)
     p.add_argument("--dim", type=int, default=192)
     p.add_argument("--distractor-mode", choices=("none", "low", "high"), default="high")
@@ -34,10 +40,10 @@ def parse():
     p.add_argument("--predictor", choices=("linear", "mlp"), default="linear")
     p.add_argument("--reg-type", choices=REG_TYPES, default="sigreg")
     p.add_argument("--reg-weight", type=float, default=1.0)
-    p.add_argument("--sigreg-scope", choices=SCOPES, default="per_step")
-    p.add_argument("--anchor-horizon", type=int, default=12)
-    p.add_argument("--frame-skip", type=int, default=1)
-    p.add_argument("--process-noise", type=float, default=0.0)
+    p.add_argument("--sigreg-scope", choices=SCOPES, default="first_frame")
+    p.add_argument("--frame-skip", type=int, default=3)
+    p.add_argument("--process-noise", type=float, default=0.10)
+    p.add_argument("--distractor-contrast", type=float, default=0.35)
     p.add_argument("--policy", choices=("exploratory", "controller"), default="exploratory")
     p.add_argument("--lam-cl", type=float, default=0.95)
     p.add_argument("--n-eval", type=int, default=20000)
@@ -45,6 +51,16 @@ def parse():
     p.add_argument("--rollout-steps", type=int, default=300)
     p.add_argument("--out", default=None)
     return p.parse_args()
+
+
+EVAL_SEED = 1_000_003
+
+
+def load_checked(path, env):
+    d = Dataset.load(path)
+    if d.info["env"] != asdict(env):
+        sys.exit(f"{path} was made with {d.info['env']}, but this run asks for {asdict(env)}")
+    return d
 
 
 def git_state():
@@ -78,15 +94,26 @@ def main():
     cuda = a.device.startswith("cuda")
     if cuda:
         torch.cuda.reset_peak_memory_stats()
-    env = EnvConfig(distractor_mode=a.distractor_mode, frame_skip=a.frame_skip, process_noise=a.process_noise)
+    env = EnvConfig(distractor_mode=a.distractor_mode, frame_skip=a.frame_skip, process_noise=a.process_noise,
+                    distractor_contrast=a.distractor_contrast)
+    if a.horizon > a.window_horizon:
+        sys.exit("--window-horizon must be at least --horizon")
     t0 = time.time()
-    data = collect(env, a.n_transitions, a.seed, a.policy, a.lam_cl)
-    held_out = collect(env, a.n_eval, a.seed + 1_000_003, "exploratory")
+    if a.load_dataset:
+        data = load_checked(a.load_dataset, env)
+    elif a.n_transitions:
+        data = collect(env, a.n_transitions, a.seed, a.policy, lam_cl=a.lam_cl)
+    else:
+        data = collect(env, seed=a.seed, policy=a.policy, lam_cl=a.lam_cl,
+                       min_windows=a.min_windows, window_horizon=a.window_horizon)
+    if a.save_dataset:
+        print("saved dataset:", data.save(a.save_dataset) // 2 ** 20, "MiB")
+    held_out = load_checked(a.load_eval_dataset, env) if a.load_eval_dataset else collect(env, a.n_eval, EVAL_SEED)
     t1 = time.time()
     mcfg = ModelConfig(mode=a.mode, dim=a.dim, horizon=a.horizon, predictor=a.predictor,
                        reg_type=a.reg_type, reg_weight=a.reg_weight, sigreg_scope=a.sigreg_scope)
     tcfg = TrainConfig(epochs=a.epochs, batch_size=a.batch_size, seed=a.seed, device=a.device,
-                       anchor_horizon=max(a.anchor_horizon, a.horizon))
+                       anchor_horizon=a.window_horizon)
     model, info = train(mcfg, tcfg, data)
     if cuda:
         torch.cuda.synchronize()
@@ -104,7 +131,9 @@ def main():
                peak_cuda_vram_mib=train_vram, training=info, metrics=metrics)
     path = Path(a.out) if a.out else ROOT / "results" / f"pilot_{a.mode}_H{a.horizon}_{a.distractor_mode}_s{a.seed}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out, indent=1))
+    tmp = path.with_suffix(".tmp")            # an interrupted session never leaves a partial result
+    tmp.write_text(json.dumps(out, indent=1))
+    tmp.replace(path)
     print(json.dumps({k: out[k] for k in ("wall_seconds", "peak_cuda_vram_mib", "metrics")}, indent=1))
     print(summary(out))
     print("saved", path)

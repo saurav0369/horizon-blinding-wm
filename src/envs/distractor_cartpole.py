@@ -6,12 +6,20 @@ and scale to a horizontal force of force_mag newtons.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
 
 import numpy as np
 from scipy.signal import place_poles
 
 SIZE = 64
+CANVAS = 0.45
+# Pixel amplitudes at contrast 1. At the default contrast of 0.35 the cart and pole
+# cause about a quarter of the frame-to-frame pixel energy (scripts/visual_check.py).
+# Distractors live in green and blue only and the cart and pole are red. The state is
+# then easy to read out, so losing it reflects the training loss, not visibility.
+FIELD_STD, BLOB_RANGE = 0.75, (0.65, 1.5)
 G, M_CART, M_POLE, HALF_LEN = 9.8, 1.0, 0.1, 0.5
 THETA_LIMIT, X_LIMIT = 0.45, 2.4
 
@@ -20,11 +28,12 @@ THETA_LIMIT, X_LIMIT = 0.45, 2.4
 class EnvConfig:
     distractor_mode: str = "high"      # none | low | high
     dt: float = 0.02
-    frame_skip: int = 1                # physics steps per model step
+    frame_skip: int = 3                # physics steps per model step (lam_u = 1.269)
     integrator: str = "rk4"            # rk4 | euler
     force_mag: float = 10.0
-    process_noise: float = 0.0         # std of an unmeasured disturbance, in action units
+    process_noise: float = 0.10        # std of an unmeasured disturbance, in action units
     lam_s: float = 0.94                # AR(1) pole of every distractor latent, per model step
+    distractor_contrast: float = 0.35  # scales every distractor's pixel amplitude, not its rank
 
 
 # ------------------------------------------------------------------ physics
@@ -78,12 +87,12 @@ class DistractorField:
     """Background image as a function of independent unit-variance AR(1) latents.
 
     none: M = 0. low: 4 blobs, each on a fixed axis, M = 4.
-    high: 25 blobs moving in x and y (50 latents) plus 48 spatial frequencies with
-    sine and cosine coefficients per colour channel (288 latents), M = 338.
+    high: 25 blobs moving in x and y (50 latents) plus 72 spatial frequencies with
+    sine and cosine coefficients in green and in blue (288 latents), M = 338.
     The layout is fixed by layout_seed; only the latents evolve.
     """
 
-    def __init__(self, mode: str, layout_seed: int = 0):
+    def __init__(self, mode: str, contrast: float = 0.35, layout_seed: int = 0):
         rng = np.random.default_rng(layout_seed)
         self.mode = mode
         self.n_blobs = {"none": 0, "low": 4, "high": 25}[mode]
@@ -92,23 +101,23 @@ class DistractorField:
         self.centers = rng.uniform(8, SIZE - 8, (K, 2)).astype(np.float32)
         self.radii = rng.uniform(3.0, 6.0, K).astype(np.float32)
         self.axis = rng.integers(0, 2, K)
-        self.colors = (rng.choice([-1, 1], (K, 3)) * rng.uniform(0.15, 0.35, (K, 3))).astype(np.float32)
+        self.colors = (contrast * rng.choice([-1, 1], (K, 2)) * rng.uniform(*BLOB_RANGE, (K, 2))).astype(np.float32)
         self.freqs = 0
         if mode == "high":
             f = sorted(((kx, ky) for kx in range(-6, 7) for ky in range(0, 7) if ky > 0 or kx > 0),
-                       key=lambda k: (k[0] ** 2 + k[1] ** 2, k))[:48]
+                       key=lambda k: (k[0] ** 2 + k[1] ** 2, k))[:72]
             self.freqs = len(f)
             g = (np.arange(SIZE) + 0.5) / SIZE * 2 * np.pi
             yy, xx = np.meshgrid(g, g, indexing="ij")
             ph = np.array([kx * xx + ky * yy for kx, ky in f]).reshape(len(f), -1)
-            amp = 0.13 / np.sqrt(len(f))
+            amp = contrast * FIELD_STD / np.sqrt(len(f))
             self.basis = (amp * np.concatenate([np.cos(ph), np.sin(ph)])).astype(np.float32)
-        self.dim = K * self.xy + 6 * self.freqs
+        self.dim = K * self.xy + 4 * self.freqs
 
     def render(self, z: np.ndarray) -> np.ndarray:
-        """Latents (B, M) -> float background (B, 3, 64, 64) around mid grey."""
+        """Latents (B, M) -> float background (B, 3, 64, 64) around CANVAS."""
         B, K = len(z), self.n_blobs
-        img = np.full((B, 3, SIZE, SIZE), 0.6, np.float32)
+        img = np.full((B, 3, SIZE, SIZE), CANVAS, np.float32)
         z = z.astype(np.float32)
         if K:
             pos = np.broadcast_to(self.centers, (B, K, 2)).copy()
@@ -119,17 +128,20 @@ class DistractorField:
             g = np.arange(SIZE, dtype=np.float32) + 0.5
             e = np.exp(-((g - pos[..., None]) ** 2) / (2 * self.radii[:, None, None] ** 2))
             ex, ey = e[:, :, 0], e[:, :, 1]                                # (B, K, 64)
-            for c in range(3):
-                img[:, c] += np.matmul((ey * self.colors[:, c, None]).transpose(0, 2, 1), ex)
+            for c in range(2):
+                img[:, c + 1] += np.matmul((ey * self.colors[:, c, None]).transpose(0, 2, 1), ex)
         if self.freqs:
-            coef = z[:, K * self.xy:].reshape(B * 3, -1)       # 2-D so that BLAS is used
-            img += (coef @ self.basis).reshape(B, 3, SIZE, SIZE)
+            coef = z[:, K * self.xy:].reshape(B * 2, -1)       # 2-D so that BLAS is used
+            img[:, 1:] += (coef @ self.basis).reshape(B, 2, SIZE, SIZE)
         return img
 
 
 _gx = np.arange(SIZE, dtype=np.float32) + 0.5
 _YY, _XX = np.meshgrid(_gx, _gx, indexing="ij")
 PX_PER_M, CART_Y, POLE_PX = SIZE / 5.6, 50.0, 36.0
+CART_HALF, POLE_HALF = (8.0, 4.0), 3.0
+CART_RGB = np.array([1.00, 0.45, 0.45], np.float32)[None, :, None, None]
+POLE_RGB = np.array([1.00, 0.45, 0.45], np.float32)[None, :, None, None]
 
 
 def render(state: np.ndarray, bg: np.ndarray) -> np.ndarray:
@@ -141,14 +153,14 @@ def render(state: np.ndarray, bg: np.ndarray) -> np.ndarray:
     x = (SIZE / 2 + np.clip(state[:, 0], -10, 10) * PX_PER_M).astype(np.float32)[:, None, None]
     th = state[:, 2].astype(np.float32)[:, None, None]
     dx, dy = _XX[None] - x, _YY[None] - CART_Y
-    q = np.maximum(np.abs(dx) - 6.0, np.abs(dy) - 3.0)
+    q = np.maximum(np.abs(dx) - CART_HALF[0], np.abs(dy) - CART_HALF[1])
     cart = np.clip(0.5 - q, 0, 1)[:, None]
     ux, uy = np.sin(th), -np.cos(th)
     t = np.clip(dx * ux + dy * uy, 0, POLE_PX)
     dist = np.sqrt((dx - t * ux) ** 2 + (dy - t * uy) ** 2)
-    pole = np.clip(0.5 - (dist - 1.6), 0, 1)[:, None]
-    img = bg * (1 - cart) + cart * np.array([0.05, 0.05, 0.10], np.float32)[None, :, None, None]
-    img = img * (1 - pole) + pole * np.array([0.85, 0.10, 0.05], np.float32)[None, :, None, None]
+    pole = np.clip(0.5 - (dist - POLE_HALF), 0, 1)[:, None]
+    img = bg * (1 - cart) + cart * CART_RGB
+    img = img * (1 - pole) + pole * POLE_RGB
     return (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
 
 
@@ -159,7 +171,7 @@ class VecCartPole:
     def __init__(self, n: int, cfg: EnvConfig, seed: int):
         self.n, self.cfg = n, cfg
         self.rng = np.random.default_rng(seed)
-        self.field = DistractorField(cfg.distractor_mode)
+        self.field = DistractorField(cfg.distractor_mode, cfg.distractor_contrast)
         self.state = np.zeros((n, 4))
         self.z = np.zeros((n, self.field.dim))
 
@@ -187,60 +199,106 @@ START_SCALE = {"exploratory": np.array([1.0, 0.5, 0.2, 0.5]),
 
 @dataclass
 class Dataset:
-    """Flat arrays in time order. action[i] takes state[i] to state[i + 1] when
+    """Flat arrays in time order. actions[i] takes states[i] to states[i + 1] when
     both belong to the same episode."""
     frames: np.ndarray      # (T, 3, 64, 64) uint8
-    states: np.ndarray
-    actions: np.ndarray
-    latents: np.ndarray
-    episode: np.ndarray
+    states: np.ndarray      # (T, 4) float32
+    actions: np.ndarray     # (T,) float32
+    latents: np.ndarray     # (T, M) float32
+    episode: np.ndarray     # (T,) int32
     info: dict
+
+    @property
+    def dones(self) -> np.ndarray:
+        """True on the last stored row of each episode."""
+        return np.r_[self.episode[1:] != self.episode[:-1], True]
 
     def windows(self, H: int) -> np.ndarray:
         """Anchors t such that frames t-1 .. t+H lie in one episode."""
-        t = np.arange(1, len(self.states) - H)
+        t = np.arange(1, max(1, len(self.states) - H))
         return t[self.episode[t - 1] == self.episode[t + H]]
 
+    def save(self, path, compress=True) -> int:
+        """Write an .npz and return its size in bytes."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp.npz")         # never leave a half-written cache
+        (np.savez_compressed if compress else np.savez)(
+            tmp, frames=self.frames, states=self.states, actions=self.actions, latents=self.latents,
+            dones=self.dones, episode_ids=self.episode, metadata=np.array(json.dumps(self.info)))
+        tmp.replace(path)
+        return path.stat().st_size
 
-def collect(cfg: EnvConfig, n_transitions: int, seed: int, policy: str = "exploratory",
-            lam_cl: float = 0.95, action_noise: float = 0.2, max_len: int = 100,
-            n_envs: int = 64) -> Dataset:
-    """Run episodes until n_transitions steps are stored.
+    @staticmethod
+    def load(path) -> "Dataset":
+        with np.load(path, allow_pickle=False) as z:
+            d = Dataset(z["frames"], z["states"], z["actions"], z["latents"], z["episode_ids"],
+                        json.loads(str(z["metadata"])))
+            if not np.array_equal(d.dones, z["dones"]):
+                raise ValueError(f"{path}: dones and episode_ids disagree")
+        return d
+
+
+def simulate(cfg: EnvConfig, seed: int, policy="exploratory", n_transitions=None, min_windows=None,
+             window_horizon=8, lam_cl=0.95, action_noise=0.2, max_len=100, n_envs=64):
+    """States, actions and distractor latents without rendering.
+
+    Give exactly one of n_transitions (stop at that many rows, all episodes kept)
+    or min_windows (stop once at least that many windows of window_horizon steps
+    exist; episodes too short to hold one are dropped).
+    """
+    if (n_transitions is None) == (min_windows is None):
+        raise ValueError("give exactly one of n_transitions and min_windows")
+    rng = np.random.default_rng(seed + 10_000)
+    env = VecCartPole(n_envs, cfg, seed)
+    K = controller_gain(cfg, lam_cl)[0] if policy == "controller" else None
+    start = lambda n: rng.uniform(-1, 1, (n, 4)) * START_SCALE[policy]
+    env.reset(start(n_envs))
+    need = 1 if min_windows is None else window_horizon + 2      # frames t-1 .. t+H
+    S, A, Z, t0 = [], [], [], np.zeros(n_envs, int)
+    kept, n_all, len_all, have, clipped, t = [], 0, 0, 0, 0, 0
+    goal = n_transitions if min_windows is None else min_windows
+    while have < goal:
+        s = env.state.copy()
+        S.append(s.astype(np.float32)); Z.append(env.z.astype(np.float32))
+        raw = rng.uniform(-1, 1, n_envs) if K is None else s @ K + action_noise * rng.standard_normal(n_envs)
+        A.append(env.step(raw).astype(np.float32))
+        clipped += int((np.abs(raw) > 1).sum()); t += 1
+        out = (np.abs(env.state[:, 2]) > THETA_LIMIT) | (np.abs(env.state[:, 0]) > X_LIMIT) | (t - t0 >= max_len)
+        idx = np.flatnonzero(out)
+        for i in idx:
+            n = t - t0[i]
+            n_all += 1; len_all += n
+            if n >= need and have < goal:
+                take = n if min_windows is not None else min(n, goal - have)
+                kept.append((i, t0[i], t0[i] + take))
+                have += take if min_windows is None else n - need + 1
+            t0[i] = t
+        if len(idx):
+            env.reset(start(len(idx)), idx)
+    S, A, Z = np.stack(S), np.stack(A), np.stack(Z)
+    cat = lambda X: np.concatenate([X[a:b, i] for i, a, b in kept])
+    ep = np.concatenate([np.full(b - a, k, np.int32) for k, (_, a, b) in enumerate(kept)])
+    info = dict(policy=policy, seed=seed, env=asdict(cfg), n_rows=len(ep), n_episodes=len(kept),
+                min_windows=min_windows, window_horizon=window_horizon if min_windows else None,
+                simulated_transitions=int(t * n_envs), simulated_episodes=n_all,
+                mean_episode_length=float(len_all / n_all), clipped_action_fraction=clipped / (t * n_envs))
+    return cat(S), cat(A), cat(Z), ep, info
+
+
+def collect(cfg: EnvConfig, n_transitions: int | None = None, seed: int = 0, policy: str = "exploratory",
+            chunk=512, **kw) -> Dataset:
+    """Simulate episodes, then render only the rows that are kept.
 
     exploratory: uniform random actions. controller: a = K s + eta, with K placing
     the unstable closed-loop pole at lam_cl and eta ~ N(0, action_noise^2).
     Episodes end at |theta| > 0.45, |x| > 2.4 or max_len steps.
     """
-    rng = np.random.default_rng(seed + 10_000)
-    env = VecCartPole(n_envs, cfg, seed)
-    K = controller_gain(cfg, lam_cl)[0] if policy == "controller" else None
-    scale = START_SCALE[policy]
-    start = lambda n: rng.uniform(-1, 1, (n, 4)) * scale
-    env.reset(start(n_envs))
-    buf = [[] for _ in range(n_envs)]
-    done, stored, clipped, asked = [], 0, 0, 0
-    while stored < n_transitions:
-        f, s, z = env.frame(), env.state.copy(), env.z.astype(np.float32)
-        raw = rng.uniform(-1, 1, n_envs) if K is None else s @ K + action_noise * rng.standard_normal(n_envs)
-        a = env.step(raw)
-        clipped += int((np.abs(raw) > 1).sum()); asked += n_envs
-        for i in range(n_envs):
-            buf[i].append((f[i], s[i], a[i], z[i]))
-        out = (np.abs(env.state[:, 2]) > THETA_LIMIT) | (np.abs(env.state[:, 0]) > X_LIMIT) | \
-            (np.array([len(b) for b in buf]) >= max_len)
-        idx = np.flatnonzero(out)
-        if len(idx):
-            for i in idx:
-                done.append(buf[i]); stored += len(buf[i]); buf[i] = []
-            env.reset(start(len(idx)), idx)
-    # keep whole episodes, cutting only the last one to reach the exact count
-    extra = stored - n_transitions
-    while extra >= len(done[-1]):          # several episodes can end on one step
-        extra -= len(done.pop())
-    done[-1] = done[-1][:len(done[-1]) - extra]
-    flat = [r for ep in done for r in ep]
-    ep = np.concatenate([np.full(len(e), i) for i, e in enumerate(done)])
-    return Dataset(np.stack([r[0] for r in flat]), np.array([r[1] for r in flat]),
-                   np.array([r[2] for r in flat], np.float32), np.array([r[3] for r in flat]), ep,
-                   dict(policy=policy, clipped_action_fraction=clipped / asked, n_episodes=len(done),
-                        mean_episode_length=float(np.mean([len(e) for e in done]))))
+    s, a, z, ep, info = simulate(cfg, seed, policy, n_transitions, **kw)
+    field = DistractorField(cfg.distractor_mode, cfg.distractor_contrast)
+    frames = np.empty((len(s), 3, SIZE, SIZE), np.uint8)
+    for i in range(0, len(s), chunk):
+        frames[i:i + chunk] = render(s[i:i + chunk], field.render(z[i:i + chunk]))
+    d = Dataset(frames, s, a, z, ep, info)
+    info["n_windows"] = {str(H): int(len(d.windows(H))) for H in (1, 8, 12)}
+    return d

@@ -32,14 +32,16 @@ def _ridge_path(X, Y):
     return np.stack([Q @ (QY / (ev[:, None] + al)) for al in ALPHAS])
 
 
-def probe_r2(Xtr, Ytr, Xte, Yte, groups=None, folds=5) -> np.ndarray:
-    """Held-out R^2 per target of a cross-validated ridge probe.
+def ridge_probe(Xtr, Ytr, Xte, Yte, groups=None, folds=5, standardize=True):
+    """Cross-validated ridge probe. Returns (held-out R^2 per target, predictions).
 
     The penalty is chosen per target with whole episodes held out (groups).
     Frames in an episode are strongly correlated, so the leave-one-frame-out rule
     in sklearn's RidgeCV picks too small a penalty and can give negative R^2.
     """
     mu, sd = Xtr.mean(0), Xtr.std(0) + 1e-8
+    if not standardize:
+        sd = 1.0
     Xtr, Xte = (Xtr - mu) / sd, (Xte - mu) / sd
     Ytr, Yte = Ytr.reshape(len(Ytr), -1), Yte.reshape(len(Yte), -1)
     groups = np.arange(len(Xtr)) if groups is None else np.unique(groups, return_inverse=True)[1]
@@ -51,8 +53,12 @@ def probe_r2(Xtr, Ytr, Xte, Yte, groups=None, folds=5) -> np.ndarray:
         err = err + np.stack([((Ytr[va] - m - Xtr[va] @ w) ** 2).sum(0) for w in W])
     best = np.argmin(err, axis=0)
     W = _ridge_path(Xtr, Ytr - Ytr.mean(0))[best, :, np.arange(Ytr.shape[1])].T
-    res = Yte - Ytr.mean(0) - Xte @ W
-    return 1 - (res ** 2).sum(0) / np.maximum(((Yte - Yte.mean(0)) ** 2).sum(0), 1e-12)
+    pred = Ytr.mean(0) + Xte @ W
+    return 1 - ((Yte - pred) ** 2).sum(0) / np.maximum(((Yte - Yte.mean(0)) ** 2).sum(0), 1e-12), pred
+
+
+def probe_r2(Xtr, Ytr, Xte, Yte, groups=None, folds=5) -> np.ndarray:
+    return ridge_probe(Xtr, Ytr, Xte, Yte, groups, folds)[0]
 
 
 def whitening(Z) -> dict:
@@ -84,12 +90,25 @@ def predictor_jacobian(model: WorldModel, z_eq: np.ndarray):
     return A.double().cpu().numpy(), B.double().cpu().numpy()
 
 
-def refit_dynamics(Z0, a, Z1):
-    """Least-squares z' = A z + B a + c on frozen latents."""
-    X = np.hstack([Z0, a[:, None], np.ones((len(a), 1))])
-    W, _, rank, _ = np.linalg.lstsq(X, Z1, rcond=None)
-    d = Z0.shape[1]
-    return W[:d].T, W[d:d + 1].T, bool(rank == X.shape[1])
+def whitener(Z, tol=1e-10):
+    """T, Tinv with Cov(Z @ T.T) = I on directions above tol times the largest variance."""
+    ev, V = np.linalg.eigh(np.atleast_2d(np.cov(Z.T.astype(np.float64))))
+    k = ev > tol * ev[-1]
+    return V[:, k].T / np.sqrt(ev[k])[:, None], V[:, k] * np.sqrt(ev[k])
+
+
+def refit_dynamics(Z0, a, Z1, ridge=1e-4):
+    """z' = A z + B a + c on frozen latents, fitted by ridge regression.
+
+    The penalty acts in whitened coordinates, relative to unit variance. In raw
+    coordinates it would erase the state whenever the encoder keeps it in
+    low-variance directions. The intercept is not penalised.
+    """
+    T, _ = whitener(Z0)
+    sa = a.std() + 1e-12
+    X = np.column_stack([(Z0 - Z0.mean(0)) @ T.T, (a - a.mean()) / sa]).astype(np.float64)
+    W = np.linalg.solve(X.T @ X + ridge * len(X) * np.eye(X.shape[1]), X.T @ (Z1 - Z1.mean(0)))
+    return W[:-1].T @ T, W[-1:].T / sa, len(T) == Z0.shape[1]
 
 
 def pole_error(A, lam_true) -> dict:
@@ -121,6 +140,21 @@ def lqr_gain(A, B, Q=None, R=1.0, iters=2000):
         if done:
             break
     return K, "finite_horizon"
+
+
+def latent_lqr_gain(A, B, Z, R=1.0):
+    """LQR gain in z with Q_z = Cov(z)^{-1}, i.e. Q = I in whitened coordinates.
+
+    With Q = I in raw coordinates, a state that sits in low-variance latent
+    directions gets almost no weight and the pole is lost. This choice does not
+    depend on latent scale, so models with different scales are comparable.
+    There is no
+    projection onto a controllable subspace: truncating the Gramian removes weakly
+    reachable directions the controller needs (cart position) and loses the pole.
+    """
+    T, Tinv = whitener(Z)
+    K, how = lqr_gain(T @ A @ Tinv, T @ B, R=R)
+    return K @ T, how
 
 
 def run_rollouts(policy, cfg: EnvConfig, n=100, steps=300, seed=0, perturb=0.05, needs_frames=True) -> dict:
@@ -175,7 +209,7 @@ def equilibrium_latent(model, cfg: EnvConfig, seed=0, n=512) -> np.ndarray:
 
 
 def evaluate(model: WorldModel, data: Dataset, cfg: EnvConfig, seed=0, n_rollouts=100, steps=300,
-             anchor_horizon=12) -> dict:
+             anchor_horizon=8) -> dict:
     """All three metrics. data must be exploratory and unseen during training.
 
     Whitening is measured on held-out window anchors chosen as in training."""
@@ -193,7 +227,7 @@ def evaluate(model: WorldModel, data: Dataset, cfg: EnvConfig, seed=0, n_rollout
               refit=dict(pole_error(A_r, lam), full_rank=full_rank, n_samples=len(t)))
     m3 = {}
     for name, A, B in (("learned_predictor", A_p, B_p), ("refit", A_r, B_r)):
-        K, solver = lqr_gain(A, B)
+        K, solver = latent_lqr_gain(A, B, Z0)
         m3[name] = dict(run_rollouts(latent_policy(model, K, z_eq), cfg, n_rollouts, steps, seed), solver=solver)
     m3["references"] = reference_controllers(cfg, n_rollouts, steps, seed)
     white = whitening(Z0[np.isin(t, data.windows(anchor_horizon))])

@@ -18,7 +18,7 @@ class ModelConfig:
     predictor: str = "linear"        # linear | mlp
     reg_type: str = "sigreg"         # sigreg | cov_whiten | vicreg
     reg_weight: float = 1.0
-    sigreg_scope: str = "per_step"   # per_step | first_frame | pooled (applies to every reg_type)
+    sigreg_scope: str = "first_frame"  # first_frame | per_step | pooled (applies to every reg_type)
     n_slices: int = 256
     n_knots: int = 17
     omega_max: float = 5.0
@@ -124,14 +124,14 @@ def vicreg(z: torch.Tensor) -> torch.Tensor:
 
 
 REG_TYPES = ("sigreg", "cov_whiten", "vicreg")
-SCOPES = ("per_step", "first_frame", "pooled")
+SCOPES = ("first_frame", "per_step", "pooled")
 
 
 def scoped(z: torch.Tensor, scope: str) -> torch.Tensor:
     """Arrange latents (B, H + 1, d) into the batches that must each be white.
 
-    per_step: one batch per step h = 0..H, penalties averaged. first_frame: the
-    window anchor only, the condition of Theorem 1. pooled: all frames together,
+    first_frame (default): the window anchor only, the condition of Theorem 1.
+    per_step: one batch per step h = 0..H, penalties averaged. pooled: all frames together,
     as in Toso & LeCun. The three agree when the marginal does not change with h.
     """
     if scope == "per_step":

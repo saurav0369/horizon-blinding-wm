@@ -24,7 +24,7 @@ class TrainConfig:
     seed: int = 0
     device: str = "cuda"
     # Anchors must fit this horizon, so runs with different H share the same anchors.
-    anchor_horizon: int = 12
+    anchor_horizon: int = 8
 
 
 def lr_at(step, total, warmup, cfg):

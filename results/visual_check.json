@@ -1,0 +1,123 @@
+[
+ {
+  "seed": 0,
+  "distractor_mode": "high",
+  "contrast": 0.35,
+  "frame_skip": 3,
+  "foreground_motion_share": 0.21795843541622162,
+  "saturated_pixel_fraction": 0.0459150390625,
+  "fraction_beyond_x_central": 0.002223686377861967,
+  "r2_central": {
+   "x": 0.9999673143705858,
+   "xdot": 0.9448754757082298,
+   "theta": 0.9993865299981138,
+   "thetadot": 0.9281541008006975
+  },
+  "r2_all": {
+   "x": 0.9999422500417742,
+   "xdot": 0.9215147505684395,
+   "theta": 0.997662167148194,
+   "thetadot": 0.9214340438129759
+  },
+  "n_latents": 338,
+  "n_latents_r2_above_0_5": 249,
+  "n_latents_r2_above_0_9": 74,
+  "decoded_lag1_correlation": 0.9436324976113966
+ },
+ {
+  "seed": 1,
+  "distractor_mode": "high",
+  "contrast": 0.35,
+  "frame_skip": 3,
+  "foreground_motion_share": 0.2106757014989853,
+  "saturated_pixel_fraction": 0.04504345703125,
+  "fraction_beyond_x_central": 0.006155613919894944,
+  "r2_central": {
+   "x": 0.9999959132199151,
+   "xdot": 0.9408604465951582,
+   "theta": 0.9994596313660263,
+   "thetadot": 0.9264033540606313
+  },
+  "r2_all": {
+   "x": 0.9999854658049177,
+   "xdot": 0.9401142472068144,
+   "theta": 0.9993299802124912,
+   "thetadot": 0.9237190357541297
+  },
+  "n_latents": 338,
+  "n_latents_r2_above_0_5": 251,
+  "n_latents_r2_above_0_9": 75,
+  "decoded_lag1_correlation": 0.943716180972601
+ },
+ {
+  "seed": 2,
+  "distractor_mode": "high",
+  "contrast": 0.35,
+  "frame_skip": 3,
+  "foreground_motion_share": 0.21174836158752441,
+  "saturated_pixel_fraction": 0.04635270182291667,
+  "fraction_beyond_x_central": 0.00527965682230655,
+  "r2_central": {
+   "x": 0.9996675159201032,
+   "xdot": 0.9372492337040967,
+   "theta": 0.9991726240006484,
+   "thetadot": 0.9235055328378977
+  },
+  "r2_all": {
+   "x": 0.9996676817792575,
+   "xdot": 0.9193019561369632,
+   "theta": 0.9863510647430009,
+   "thetadot": 0.8679798731329644
+  },
+  "n_latents": 338,
+  "n_latents_r2_above_0_5": 244,
+  "n_latents_r2_above_0_9": 72,
+  "decoded_lag1_correlation": 0.9447467639131053
+ },
+ {
+  "seed": 0,
+  "distractor_mode": "low",
+  "contrast": 0.35,
+  "frame_skip": 3,
+  "foreground_motion_share": 0.6581633687019348,
+  "saturated_pixel_fraction": 0.00052783203125,
+  "fraction_beyond_x_central": 0.005737704918032787,
+  "r2_central": {
+   "x": 0.9999287696542138,
+   "xdot": 0.9416703209095939,
+   "theta": 0.9992131521230893,
+   "thetadot": 0.9262249720451091
+  },
+  "r2_all": {
+   "x": 0.9996053746879159,
+   "xdot": 0.9062593179470187,
+   "theta": 0.9771275975175809,
+   "thetadot": 0.9182037732029443
+  },
+  "n_latents": 4,
+  "n_latents_r2_above_0_5": 4,
+  "n_latents_r2_above_0_9": 4,
+  "decoded_lag1_correlation": 0.942133362391699
+ },
+ {
+  "seed": 0,
+  "distractor_mode": "none",
+  "contrast": 0.35,
+  "frame_skip": 3,
+  "foreground_motion_share": 1.0,
+  "saturated_pixel_fraction": 0.0,
+  "fraction_beyond_x_central": 0.007431874483897605,
+  "r2_central": {
+   "x": 0.9999682973937033,
+   "xdot": 0.9480296647431035,
+   "theta": 0.9994488141143784,
+   "thetadot": 0.9352310139448561
+  },
+  "r2_all": {
+   "x": 0.9995715640125622,
+   "xdot": 0.9328201141411182,
+   "theta": 0.9993438939460557,
+   "thetadot": 0.9307700021788464
+  }
+ }
+]
