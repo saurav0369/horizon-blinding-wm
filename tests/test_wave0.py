@@ -480,13 +480,78 @@ def test_default_scope_is_the_first_frame():
 
 
 def test_shards_split_every_job_once_and_evenly():
-    jobs = G.jobs_for("gate", [1, 8], range(5), [20.0])
+    jobs = G.jobs_for("gate", [1, 12], range(5), [20.0])
     assert len(jobs) == 24 and len({j["name"] for j in jobs}) == 24
     parts = [G.shard(jobs, k, 2) for k in (0, 1)]
     assert sorted(j["name"] for p in parts for j in p) == sorted(j["name"] for j in jobs)
     load = [sum(j["cost"] for j in p) for p in parts]
     assert max(load) < 1.05 * min(load)
-    assert len(G.jobs_for("calib", [1, 8], [0], [5.0, 20.0])) == 6
+
+
+def _dry_run(monkeypatch, capsys, tmp_path, *args):
+    monkeypatch.setattr(sys, "argv", ["run_cloud_gate.py", "--out-dir", str(tmp_path), "--dry-run", *args])
+    G.main()
+    cmds = [l.split() for l in capsys.readouterr().out.splitlines() if "--mode" in l]
+    at = lambda c, k: c[c.index(k) + 1] if k in c else None
+    assert all(at(c, "--window-horizon") == "12" for c in cmds)
+    return [(at(c, "--mode"), int(at(c, "--horizon")), at(c, "--reg-weight"), int(at(c, "--dim"))) for c in cmds]
+
+
+def test_default_stages_run_horizons_1_and_12(monkeypatch, capsys, tmp_path):
+    run = lambda *a: _dry_run(monkeypatch, capsys, tmp_path, *a)
+    assert sorted(run("--stage", "calib"), key=str) == sorted(
+        [("obs_pred", H, None, 64) for H in (1, 12)] + [("jepa_sigreg", H, w, 64) for H in (1, 12) for w in ("5.0", "20.0")], key=str)
+    gate = run("--stage", "gate", "--reg-weight", "20")
+    assert len(gate) == 24 and {j[1] for j in gate} == {1, 12}
+    mid = run("--stage", "gate", "--reg-weight", "20", "--include-mid-horizon")
+    assert len(mid) == 36 and {j[1] for j in mid} == {1, 8, 12}
+    with pytest.raises(SystemExit):
+        run("--stage", "calib", "--include-mid-horizon")
+
+
+def test_resume_does_not_reuse_runs_made_with_other_windows(monkeypatch, capsys, tmp_path):
+    p = tmp_path / "obs_pred_H1_d64_s0.json"
+    for H, left in ((12, 5), (8, 6)):
+        a = dict(epochs=50, window_horizon=H, mode="obs_pred", horizon=1, dim=64, seed=0, reg_weight=1.0)
+        held = dict(lqr_held_rate=0.0)
+        p.write_text(json.dumps(dict(args=a, wall_seconds=dict(train=1.0), metrics=dict(
+            whitening=dict(cov_frob_err=1.0), encoder_retention=dict(r2_unstable=0.0),
+            latent_lqr=dict(learned_predictor=held, refit=held)))))
+        assert len(_dry_run(monkeypatch, capsys, tmp_path, "--stage", "calib")) == left
+
+
+def test_data_cache_defaults_to_12_step_windows(monkeypatch, tmp_path):
+    def prepare(*args):
+        monkeypatch.setattr(sys, "argv", ["prepare_cloud_data.py", "--out-dir", str(tmp_path), "--seeds", "0",
+                                          "--min-windows", "40", "--eval-windows", "30", *args])
+        D.main()
+        return json.loads((tmp_path / "manifest.json").read_text())
+    m = prepare()
+    assert m["args"]["window_horizon"] == 12
+    for f, n in zip(m["files"], (40, 30)):
+        d = E.Dataset.load(tmp_path / f["file"])
+        assert len(d.windows(12)) == f["n_windows"]["12"] >= n
+        assert len(d.windows(1)) > len(d.windows(4)) > len(d.windows(8)) > len(d.windows(12))
+    assert [f["status"] for f in prepare()["files"]] == ["kept", "kept"]
+    with pytest.raises(SystemExit):
+        prepare("--window-horizon", "8")          # never relabels files made with other windows
+
+
+def test_held_out_windows_are_enough_to_detect_whitening():
+    """A perfectly white AR(1) latent, sampled like the held-out set, must pass the limit."""
+    cfg = E.EnvConfig(distractor_mode="none")
+    lam, rng = cfg.lam_s, np.random.default_rng(0)
+
+    def floor(**kw):
+        _, _, _, ep, _ = E.simulate(cfg, D.EVAL_SEED, **kw)
+        z = rng.standard_normal((len(ep), 192))
+        for i in np.flatnonzero(ep[1:] == ep[:-1]) + 1:
+            z[i] = lam * z[i - 1] + np.sqrt(1 - lam ** 2) * z[i]
+        t = np.arange(1, len(ep) - 12)
+        t = t[ep[t - 1] == ep[t + 12]]
+        return [P.whitening(z[t][:, :d])["cov_frob_err"] for d in (64, 192)]
+    assert max(floor(min_windows=15000, window_horizon=12)) < 0.8 * G.WHITE
+    assert min(floor(n_transitions=20000)) > G.WHITE          # the earlier 20,000-row set could not
 
 
 def _fake_run(path, weight, H, frob, r2):

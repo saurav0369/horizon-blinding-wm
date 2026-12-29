@@ -3,8 +3,9 @@
 Each run is its own process and writes one JSON when it finishes, so a session that
 dies loses at most the run in progress. Runs whose JSON exists are skipped.
 
-  calib: seed 0. obs_pred and jepa_sigreg at each horizon, jepa at each candidate weight.
-  gate:  every seed at the chosen weight, plus a one-seed d = 192 check.
+  calib: seed 0, H = 1 and 12. obs_pred, and jepa_sigreg at each candidate weight.
+  gate:  H = 1 and 12, every seed at the chosen weight, plus a one-seed d = 192 check.
+         --include-mid-horizon adds H = 8.
 """
 import argparse
 import json
@@ -18,7 +19,7 @@ WHITE = 0.35
 
 
 def cost(mode, H, dim=64):
-    """Relative cost per training step, from the Wave 0.5 laptop runs at H = 1 and 8."""
+    """Relative cost per training step. Linear in H through the Wave 0.5 laptop runs at H = 1 and 8."""
     lo, hi = (35, 134) if mode == "obs_pred" else (30, 54)
     return (lo + (hi - lo) * (H - 1) / 7) * (1.1 if dim > 64 else 1.0)
 
@@ -110,20 +111,25 @@ def main():
     p.add_argument("--data-cache", default=None)
     p.add_argument("--resume", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--shard", default="0/1", help="k/n")
-    p.add_argument("--horizons", type=int, nargs="+", default=[1, 8])
+    p.add_argument("--horizons", type=int, nargs="+", default=[1, 12])
+    p.add_argument("--include-mid-horizon", action="store_true", help="gate only: also run H = 8")
     p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
     p.add_argument("--reg-weight", type=float, nargs="+", default=None, help="calib: candidates (5 20). gate: the chosen weight")
     p.add_argument("--calib-dir", default=None, help="gate: choose the weight from these calibration results")
     p.add_argument("--sigreg-scope", default="first_frame")
     p.add_argument("--epochs", type=int, default=50)
     p.add_argument("--min-windows", type=int, default=15000)
-    p.add_argument("--window-horizon", type=int, default=8)
+    p.add_argument("--window-horizon", type=int, default=12)
     p.add_argument("--device", default="cuda")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--extra", nargs=argparse.REMAINDER, default=[], help="passed on to every run; must come last")
     a = p.parse_args()
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    if a.include_mid_horizon:
+        if a.stage != "gate":
+            sys.exit("--include-mid-horizon applies to the gate only")
+        a.horizons = sorted({*a.horizons, 8})
     if max(a.horizons) > a.window_horizon:
         sys.exit("--window-horizon must cover the largest horizon, here and in the data cache")
     weights = a.reg_weight or [5.0, 20.0]
@@ -144,7 +150,7 @@ def main():
     for i, j in enumerate(todo):
         path = out / f"{j['name']}.json"
         old = read(path) if a.resume else None
-        if old and old["args"]["epochs"] == a.epochs:
+        if old and (old["args"]["epochs"], old["args"]["window_horizon"]) == (a.epochs, a.window_horizon):
             print(f"[{i + 1}/{len(todo)}] skip {j['name']}: already done", flush=True)
             continue
         cmd = command(j, a)

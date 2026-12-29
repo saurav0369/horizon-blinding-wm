@@ -2,28 +2,56 @@
 
 GPU training runs on Colab Free (one T4) and Kaggle (T4 x2). The laptop is for CPU tests and code only.
 
-Before Stage 0, push this repository to GitHub. Then replace `YOUR_GITHUB_USER` in each cell. The cells
-clone over HTTPS without a login, so the repository must be public. For a private one, store a read-only
-token in Kaggle or Colab Secrets and never paste it into a saved cell.
-
 Settings shared by every run: `frame_skip=3`, `process_noise=0.10`, `distractor_contrast=0.35`,
-`sigreg_scope=first_frame`, at least 15,000 windows that fit H=8, and 50 epochs.
+`sigreg_scope=first_frame`, 50 epochs, and at least 15,000 windows that each fit 12 steps, both for training
+and for the held-out set. One cache serves H = 1, 4, 8 and 12, and every horizon trains on the same windows.
+
+## Access to the repository
+
+Push this repository to GitHub, then replace `YOUR_GITHUB_USER` in each cell.
+
+- **Public:** nothing else to do.
+- **Private:** the clone address is `https://<PAT>@github.com/YOUR_GITHUB_USER/horizon-blinding-wm.git`. The cells
+  build it from a variable called `GH_PAT`, so the token is never written into a saved notebook. Create a
+  fine-grained token with read-only **Contents** access to this one repository, store it as a secret named
+  `GH_PAT`, and run the matching cell first:
+
+```python
+# Kaggle: Add-ons > Secrets
+import os
+from kaggle_secrets import UserSecretsClient
+os.environ["GH_PAT"] = UserSecretsClient().get_secret("GH_PAT")
+```
+
+```python
+# Colab: the key icon in the left sidebar
+import os
+from google.colab import userdata
+os.environ["GH_PAT"] = userdata.get("GH_PAT")
+```
+
+ICWM 2027 reviews single-blind and asks for author names in the manuscript, so a public repository does not
+break its rules. The paper deadline is 8 January 2027 (AoE), submitted as an arXiv link. Both are from the
+[call for papers](https://icwm.cc/call-for-papers/), read on 29 December 2026.
 
 ## Time
 
-A T4 has not been timed. The figures below are measured laptop (RTX 3050) times per training step,
-multiplied by the new step count (234 steps x 50 epochs = 11,700).
+A T4 has not been timed. The H=1 rows use measured laptop (RTX 3050) times per step. The H=12 rows extend the
+measured H=1 and H=8 times in a straight line. Each run has 234 steps x 50 epochs = 11,700 steps.
 
 | Run (d=64) | ms per step on the RTX 3050 | Training time |
 |---|---|---|
-| `obs_pred` H=1 | 34.7 | 7 min |
-| `obs_pred` H=8 | 133.8 | 26 min |
-| `jepa_sigreg` H=1 | 29.8 | 6 min |
-| `jepa_sigreg` H=8 | 54.2 | 11 min |
+| `obs_pred` H=1 | 35 (measured) | 7 min |
+| `obs_pred` H=12 | 191 (extrapolated) | 37 min |
+| `jepa_sigreg` H=1 | 30 (measured) | 6 min |
+| `jepa_sigreg` H=12 | 68 (extrapolated) | 13 min |
 
-- `calib` (6 runs) is about 66 minutes of training at laptop speed, plus about a minute of evaluation per
-  run. **Do not plan on 10-15 minutes.** The first run's `train_s` gives the real T4 rate.
-- `gate` (24 runs) is about 5 hours at laptop speed, or 2.5 hours on two GPUs, plus evaluation.
+- `calib` (6 runs): about 82 minutes of training at laptop speed. `obs_pred` H=12 is nearly half of it.
+- `gate` (24 runs): about 6.4 hours at laptop speed, or 3.2 hours on two GPUs.
+- `gate --include-mid-horizon` (36 runs): about 10 hours at laptop speed, or 5 hours on two GPUs.
+
+Evaluation is extra. It took about a minute per run on 20,000 held-out rows, and the held-out set now has
+about 57,000. The first run's `train_s` and `.log` give the real T4 figures.
 
 Every finished run is one JSON. If a session dies, run the same cell again and finished runs are skipped.
 
@@ -34,8 +62,9 @@ New notebook. **Accelerator: None. Internet: On.** Paste, then **Save Version > 
 ```bash
 %%bash
 set -e
-cd /kaggle/working
-git clone --depth 1 https://github.com/YOUR_GITHUB_USER/horizon-blinding-wm.git /tmp/repo
+export GIT_TERMINAL_PROMPT=0
+URL=https://${GH_PAT:+$GH_PAT@}github.com/YOUR_GITHUB_USER/horizon-blinding-wm.git
+git clone -q --depth 1 "$URL" /tmp/repo
 cd /tmp/repo
 pip install -q -r requirements.txt
 python scripts/prepare_cloud_data.py --out-dir /kaggle/working/data_cache --check-mit-pushing
@@ -43,9 +72,12 @@ ls -lh /kaggle/working/data_cache
 cat /kaggle/working/data_cache/mit_pushing_check.json | head -c 3000
 ```
 
-Expected: five training files of about 370 MiB, one evaluation file of about 165 MiB, 2.1 GB in total. That
-is well under the 20 GB limit. Locally each training file took about a minute. Add `--all-modes` for `low`
-and `none` as well.
+Expected: five training files and one evaluation file, each about 470 MiB (estimated from an earlier full-size file), 3 GB in total. That is well under the 20 GB limit.
+Add `--all-modes` for `low` and `none` as well.
+
+The held-out set is as large as a training set on purpose. `cov_frob_err` is measured on held-out windows, and
+sampling noise alone gives a perfectly white encoder 0.15 at d=64 and 0.26 at d=192 with 15,000 windows. The
+earlier 20,000-row set holds only 1,281 windows of 12 steps, which would give 0.52, above the 0.35 limit.
 
 The MIT check never fails the job. The dataset page now links to Dropbox folders, and Dropbox sends a folder
 as one large zip and ignores range requests. The script reads that stream only up to the first `.h5` file.
@@ -67,8 +99,10 @@ Second cell:
 ```bash
 %%bash
 set -e
+export GIT_TERMINAL_PROMPT=0
+URL=https://${GH_PAT:+$GH_PAT@}github.com/YOUR_GITHUB_USER/horizon-blinding-wm.git
 if [ -d /content/repo ]; then git -C /content/repo pull -q; else
-  git clone -q --depth 1 https://github.com/YOUR_GITHUB_USER/horizon-blinding-wm.git /content/repo; fi
+  git clone -q --depth 1 "$URL" /content/repo; fi
 cd /content/repo
 pip install -q -r requirements.txt
 nvidia-smi --query-gpu=name,memory.total --format=csv
@@ -83,7 +117,8 @@ fi
 python -u scripts/run_cloud_gate.py --stage calib --out-dir "$OUT" --data-cache "$CACHE"
 ```
 
-The table at the end shows, for each run:
+This runs seed 0 at H=1 and H=12: `obs_pred`, and `jepa_sigreg` at `reg_weight` 5 and 20. The table at the
+end shows, for each run:
 
 - `lqr_held_rate`: the controller uses the learned predictor.
 - `oracle_lqr_held_rate`: the controller uses dynamics refitted on the same frozen latents.
@@ -92,10 +127,12 @@ Both use the LQR design in whitened latent coordinates, so held rates are not co
 `WAVE05_CALIB_REPORT.md`. The renderer and physics settings also changed.
 
 The last line names the weight to use. It requires `cov_frob_err <= 0.35` at both horizons, then picks the
-weight that keeps the most of the unstable mode at H=1. **If it says none, stop.** Try larger weights with
+weight that keeps the most of the unstable mode at H=1. Here both horizons means H=1 and H=12. **If it says none, stop.** Try larger weights with
 `--reg-weight 50 100` before spending time on the gate.
 
 ## Stage 2: gate, Kaggle T4 x2
+
+Five seeds at H=1 and H=12, plus one seed at d=192.
 
 New notebook. **Accelerator: GPU T4 x2. Internet: On. Add Input: the Stage 0 notebook output.** Set
 `REG_WEIGHT` to the Stage 1 value, then **Save & Run All (Commit)** and leave it overnight.
@@ -105,7 +142,9 @@ New notebook. **Accelerator: GPU T4 x2. Internet: On. Add Input: the Stage 0 not
 REG_WEIGHT=
 : "${REG_WEIGHT:?set this to the weight chosen in Stage 1}"
 set -e
-git clone -q --depth 1 https://github.com/YOUR_GITHUB_USER/horizon-blinding-wm.git /tmp/repo
+export GIT_TERMINAL_PROMPT=0
+URL=https://${GH_PAT:+$GH_PAT@}github.com/YOUR_GITHUB_USER/horizon-blinding-wm.git
+git clone -q --depth 1 "$URL" /tmp/repo
 cd /tmp/repo
 pip install -q -r requirements.txt
 nvidia-smi --query-gpu=index,name --format=csv
@@ -126,17 +165,25 @@ tail -n 40 "$OUT"/shard0.log "$OUT"/shard1.log
 echo "exit codes: $RA $RB (0 0 means every run finished)"
 ```
 
+To add H=8, put `--include-mid-horizon` after `--stage gate`. It can also be run later as Wave 2: the finished
+H=1 and H=12 runs are skipped.
+
 The cell does not raise an error when a run fails, so that Kaggle still saves the finished results. Check the
 exit codes and the `FAILED` lines.
 
-## Which horizons to run
+## Why H=1 and H=12
 
-`scripts/predictability_check.py` predicts where the first-frame crossover falls in this buffer, using exact
-states and no encoder:
+`scripts/predictability_check.py` predicts the crossover in this buffer from exact states, with no encoder. For
+the unstable mode with 12-step windows and first-frame whitening (seed 0):
 
-- Unstable mode: H = 8 when windows need room for 8 steps, and H = 9 when they need room for 12.
-- Pole angle alone: H = 3.
+| H | cost of the unstable mode | cost of the distractor | ratio |
+|---|---|---|---|
+| 1 | 0.021 | 0.116 | 0.18 |
+| 8 | 0.360 | 0.404 | 0.89 |
+| 12 | 1.370 | 0.511 | 2.68 |
 
-So H=8 sits on the predicted boundary for the unstable mode, not clearly past it. To test beyond it, rebuild
-the cache with `--window-horizon 12`, and pass `--horizons 1 8 12 --window-horizon 12` to both stages. Do not
-mix results from the two caches, because the window length changes which states are sampled.
+The predicted crossover is H=9, so H=8 is just before it and H=12 is clearly past it. For the pole angle alone
+the crossover is H=3. These are predictions for the data, not results from a trained model.
+
+Do not mix these results with runs made on 8-step windows, because the window length changes which states are
+sampled. The scripts refuse a cache with another window length and do not resume from such runs.

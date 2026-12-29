@@ -1,8 +1,8 @@
 {
  "command": "pytest -q, CPU only (CUDA hidden), run as two halves in parallel",
- "passed": 77,
+ "passed": 81,
  "skipped": 5,
  "failed": 0,
  "skip_reason": "needs CUDA",
- "seconds": 69.5
+ "seconds": 62.5
 }

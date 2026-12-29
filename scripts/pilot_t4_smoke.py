@@ -26,7 +26,7 @@ def parse():
     p.add_argument("--epochs", type=int, default=50)
     p.add_argument("--min-windows", type=int, default=15000, help="collect until this many valid windows exist")
     p.add_argument("--n-transitions", type=int, default=None, help="stop at a row count instead of --min-windows")
-    p.add_argument("--window-horizon", type=int, default=8,
+    p.add_argument("--window-horizon", type=int, default=12,
                    help="H that every counted window and training anchor must fit; keep it fixed across a horizon sweep")
     p.add_argument("--save-dataset", default=None, help="write the training data to this .npz")
     p.add_argument("--load-dataset", default=None, help="read the training data from this .npz")
@@ -46,7 +46,8 @@ def parse():
     p.add_argument("--distractor-contrast", type=float, default=0.35)
     p.add_argument("--policy", choices=("exploratory", "controller"), default="exploratory")
     p.add_argument("--lam-cl", type=float, default=0.95)
-    p.add_argument("--n-eval", type=int, default=20000)
+    p.add_argument("--eval-windows", type=int, default=15000, help="held-out windows of --window-horizon steps")
+    p.add_argument("--n-eval", type=int, default=None, help="held-out row count instead of --eval-windows")
     p.add_argument("--rollouts", type=int, default=100)
     p.add_argument("--rollout-steps", type=int, default=300)
     p.add_argument("--out", default=None)
@@ -108,7 +109,12 @@ def main():
                        min_windows=a.min_windows, window_horizon=a.window_horizon)
     if a.save_dataset:
         print("saved dataset:", data.save(a.save_dataset) // 2 ** 20, "MiB")
-    held_out = load_checked(a.load_eval_dataset, env) if a.load_eval_dataset else collect(env, a.n_eval, EVAL_SEED)
+    if a.load_eval_dataset:
+        held_out = load_checked(a.load_eval_dataset, env)
+    elif a.n_eval:
+        held_out = collect(env, a.n_eval, EVAL_SEED)
+    else:
+        held_out = collect(env, seed=EVAL_SEED, min_windows=a.eval_windows, window_horizon=a.window_horizon)
     t1 = time.time()
     mcfg = ModelConfig(mode=a.mode, dim=a.dim, horizon=a.horizon, predictor=a.predictor,
                        reg_type=a.reg_type, reg_weight=a.reg_weight, sigreg_scope=a.sigreg_scope)

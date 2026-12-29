@@ -35,6 +35,8 @@ def make(path, env, compress, **kw):
         d = Dataset.load(path)
         if d.info["env"] != asdict(env):
             sys.exit(f"{path} exists with other settings: {d.info['env']}")
+        if (d.info["min_windows"], d.info["window_horizon"]) != (kw["min_windows"], kw["window_horizon"]):
+            sys.exit(f"{path} exists with {d.info['min_windows']} windows of {d.info['window_horizon']} steps; use a new --out-dir")
         status = "kept"
     else:
         d = collect(env, **kw)
@@ -135,8 +137,10 @@ def main():
     p.add_argument("--all-modes", action="store_true", help="also write low and none")
     p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
     p.add_argument("--min-windows", type=int, default=15000)
-    p.add_argument("--window-horizon", type=int, default=8)
-    p.add_argument("--n-eval", type=int, default=20000)
+    p.add_argument("--window-horizon", type=int, default=12,
+                   help="steps every counted window must fit; 12 serves any training horizon up to 12")
+    p.add_argument("--eval-windows", type=int, default=15000,
+                   help="held-out windows; with few of them cov_frob_err is high even for a white encoder")
     p.add_argument("--frame-skip", type=int, default=3)
     p.add_argument("--process-noise", type=float, default=0.10)
     p.add_argument("--distractor-contrast", type=float, default=0.35)
@@ -150,8 +154,9 @@ def main():
                               distractor_contrast=a.distractor_contrast)
     modes = ["high", "low", "none"] if a.all_modes else ["high"]
     win = dict(min_windows=a.min_windows, window_horizon=a.window_horizon)
-    rows = simulate(env("none"), a.seeds[0], **win)[4]["n_rows"]
-    need = len(modes) * (rows * len(a.seeds) + a.n_eval) * 3 * SIZE ** 2 / 1e9
+    held = dict(win, min_windows=a.eval_windows)
+    rows, eval_rows = (simulate(env("none"), s, **w)[4]["n_rows"] for s, w in ((a.seeds[0], win), (EVAL_SEED, held)))
+    need = len(modes) * (rows * len(a.seeds) + eval_rows) * 3 * SIZE ** 2 / 1e9
     free = shutil.disk_usage(out).free / 1e9
     print(f"upper bound {need:.2f} GB uncompressed; limit {a.max_gb} GB; free disk {free:.0f} GB", flush=True)
     if need > min(a.max_gb, free):
@@ -160,7 +165,7 @@ def main():
     for m in modes:
         for s in a.seeds:
             files.append(make(out / f"cartpole_{m}_seed{s}_train.npz", env(m), not a.no_compress, seed=s, **win))
-        files.append(make(out / f"cartpole_{m}_eval.npz", env(m), not a.no_compress, n_transitions=a.n_eval, seed=EVAL_SEED))
+        files.append(make(out / f"cartpole_{m}_eval.npz", env(m), not a.no_compress, seed=EVAL_SEED, **held))
     total = sum(f["bytes"] for f in files)
     (out / "manifest.json").write_text(json.dumps(dict(args=vars(a), total_bytes=total, files=files), indent=1))
     print(f"total {total / 1e9:.2f} GB in {len(files)} files")
