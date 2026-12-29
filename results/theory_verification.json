@@ -1,0 +1,1374 @@
+{
+ "parameters": {
+  "unstable": {
+   "lam": 1.25,
+   "sig2": 0.0064,
+   "P": 0.1225,
+   "so2": 0.0004,
+   "b": 1.0,
+   "va": 0.25
+  },
+  "stable": {
+   "lam": 0.85,
+   "sig2": 0.2775000000000001,
+   "P": 1.0,
+   "so2": 0.0004,
+   "b": 0.0,
+   "va": 0.0
+  },
+  "M": 250,
+  "d": 192,
+  "gamma": 0.55,
+  "not_in_brief": [
+   "P_u=0.1225",
+   "P_s=1",
+   "b_u=1",
+   "Var(a)=0.25 for Theorem 1",
+   "lam_s=0.85 and P_s=1 for the Theorem 2 distractor"
+  ]
+ },
+ "theorem1": {
+  "rows": [
+   {
+    "H": 1,
+    "gain_obs_u": 0.1907832841741253,
+    "gain_obs_s": 0.7222111155537785,
+    "cost_lat_u": 0.060398420064074004,
+    "cost_lat_s": 0.2780776533848677,
+    "cost_lat_pooled_u": 0.025995043219627503,
+    "mc_gain_obs_u": 0.19278443648189145,
+    "mc_gain_obs_s": 0.7220255698308848,
+    "mc_cost_lat_u": 0.05953605081017403,
+    "mc_cost_lat_s": 0.2780581690314729,
+    "mc_retained_u_obs": 0.0032880275195255647,
+    "mc_retained_u_latent": 0.9990792441028736
+   },
+   {
+    "H": 2,
+    "gain_obs_u": 0.24444108284809804,
+    "gain_obs_s": 0.6220043232706916,
+    "cost_lat_u": 0.10250752615461314,
+    "cost_lat_s": 0.37824437897771734,
+    "cost_lat_pooled_u": 0.024741056502310222,
+    "mc_gain_obs_u": 0.2475750266294186,
+    "mc_gain_obs_s": 0.6218299767437351,
+    "mc_cost_lat_u": 0.10119811120944627,
+    "mc_cost_lat_s": 0.37828262723090916,
+    "mc_retained_u_obs": 0.006864532146660492,
+    "mc_retained_u_latent": 0.9988069260165173
+   },
+   {
+    "H": 3,
+    "gain_obs_u": 0.31822055602481053,
+    "gain_obs_s": 0.5403357875599759,
+    "cost_lat_u": 0.16040754702910445,
+    "cost_lat_s": 0.4598802603358898,
+    "cost_lat_pooled_u": 0.02405399688465256,
+    "mc_gain_obs_u": 0.32256844934726686,
+    "mc_gain_obs_s": 0.5402156017691064,
+    "mc_cost_lat_u": 0.15849016389356665,
+    "mc_cost_lat_s": 0.4598437792535321,
+    "mc_retained_u_obs": 0.020286578000671865,
+    "mc_retained_u_latent": 0.9982557997798935
+   },
+   {
+    "H": 4,
+    "gain_obs_u": 0.4206105351351062,
+    "gain_obs_s": 0.4733472337725066,
+    "cost_lat_u": 0.24076027486202772,
+    "cost_lat_s": 0.5268420294157272,
+    "cost_lat_pooled_u": 0.02359622227467602,
+    "mc_gain_obs_u": 0.426205821326678,
+    "mc_gain_obs_s": 0.47322891048291454,
+    "mc_cost_lat_u": 0.23749710609764108,
+    "mc_cost_lat_s": 0.5267398420675347,
+    "mc_retained_u_obs": 0.31112667526495474,
+    "mc_retained_u_latent": 0.9972181256024497
+   },
+   {
+    "H": 6,
+    "gain_obs_u": 0.7660678204791612,
+    "gain_obs_s": 0.3720615840565369,
+    "cost_lat_u": 0.5118652742804736,
+    "cost_lat_s": 0.6280871810710348,
+    "cost_lat_pooled_u": 0.022982159595478606,
+    "mc_gain_obs_u": 0.776485133270539,
+    "mc_gain_obs_s": 0.37188144040931503,
+    "mc_cost_lat_u": 0.5048881843387437,
+    "mc_cost_lat_s": 0.6280068128089664,
+    "mc_retained_u_obs": 0.9974295054090654,
+    "mc_retained_u_latent": 0.9803033503234951
+   },
+   {
+    "H": 8,
+    "gain_obs_u": 1.4638223443433014,
+    "gain_obs_s": 0.3011649350144823,
+    "cost_lat_u": 1.059443072786036,
+    "cost_lat_s": 0.6989554827924007,
+    "cost_lat_pooled_u": 0.022559149850572526,
+    "mc_gain_obs_u": 1.4839592393416354,
+    "mc_gain_obs_s": 0.3009663696345816,
+    "mc_cost_lat_u": 1.0446029142785411,
+    "mc_cost_lat_s": 0.6989632595216357,
+    "mc_retained_u_obs": 0.999103917050111,
+    "mc_retained_u_latent": 0.025787297046881943
+   },
+   {
+    "H": 10,
+    "gain_obs_u": 2.90791623286513,
+    "gain_obs_s": 0.2501688473408612,
+    "cost_lat_u": 2.192726663600974,
+    "cost_lat_s": 0.749931180187064,
+    "cost_lat_pooled_u": 0.022238228911563566,
+    "mc_gain_obs_u": 2.947920221433025,
+    "mc_gain_obs_s": 0.24997811739137688,
+    "mc_cost_lat_u": 2.1611892878783636,
+    "mc_cost_lat_s": 0.7498046332458027,
+    "mc_retained_u_obs": 0.999344238901429,
+    "mc_retained_u_latent": 0.003158710572514758
+   },
+   {
+    "H": 12,
+    "gain_obs_u": 5.956910901635836,
+    "gain_obs_s": 0.21249213876780312,
+    "cost_lat_u": 4.585490495692933,
+    "cost_lat_s": 0.7875928241025559,
+    "cost_lat_pooled_u": 0.021985494846128353,
+    "mc_gain_obs_u": 6.0386400475903095,
+    "mc_gain_obs_s": 0.21232210636171517,
+    "mc_cost_lat_u": 4.517696638616261,
+    "mc_cost_lat_s": 0.7873643315353153,
+    "mc_retained_u_obs": 0.9994072054034252,
+    "mc_retained_u_latent": 0.0010053656256167548
+   }
+  ],
+  "H_obs_star": 5,
+  "H_lat_star": 7,
+  "mc_H_obs_star": 5.0,
+  "mc_H_lat_star": 7.0,
+  "pooled_cost_limit_u": 0.020363173770300728,
+  "negative_control": [
+   {
+    "H": 1.0,
+    "gain_u": 0.19126104214996206,
+    "cost_u": 0.06106952547275532,
+    "retained_u_latent": 0.9999999999999999,
+    "retained_u_obs": 0.9999999999999993,
+    "gain_s": 0.7207545496358669,
+    "cost_s": 0.27830714864735623
+   },
+   {
+    "H": 2.0,
+    "gain_u": 0.24506977181013107,
+    "cost_u": 0.10294776437723824,
+    "retained_u_latent": 0.9999999999999997,
+    "retained_u_obs": 1.0000000000000002,
+    "gain_s": 0.6208035116071811,
+    "cost_s": 0.37853664398646664
+   },
+   {
+    "H": 3.0,
+    "gain_u": 0.31893845718123875,
+    "cost_u": 0.1604034952463678,
+    "retained_u_latent": 1.0,
+    "retained_u_obs": 0.9999999999999997,
+    "gain_s": 0.5392090727645901,
+    "cost_s": 0.46011575496097096
+   },
+   {
+    "H": 4.0,
+    "gain_u": 0.4215975384112709,
+    "cost_u": 0.24021950787666674,
+    "retained_u_latent": 0.9999999999999996,
+    "retained_u_obs": 0.9999999999999992,
+    "gain_s": 0.47231662887670856,
+    "cost_s": 0.526987008711128
+   },
+   {
+    "H": 5.0,
+    "gain_u": 0.5649451530026225,
+    "cost_u": 0.3518016547257113,
+    "retained_u_latent": 1.0,
+    "retained_u_obs": 0.9999999999999997,
+    "gain_s": 0.4171155234624652,
+    "cost_s": 0.5822072935705324
+   },
+   {
+    "H": 6.0,
+    "gain_u": 0.7675094576992216,
+    "cost_u": 0.5086252042806086,
+    "retained_u_latent": 1.0000000000000007,
+    "retained_u_obs": 1.0000000000000007,
+    "gain_s": 0.371253550363298,
+    "cost_s": 0.6280802932364647
+   },
+   {
+    "H": 7.0,
+    "gain_u": 1.0553831846624837,
+    "cost_u": 0.7320348685724226,
+    "retained_u_latent": 0.9999999999999994,
+    "retained_u_obs": 0.9999999999999996,
+    "gain_s": 0.3328995004181921,
+    "cost_s": 0.6664291022219127
+   },
+   {
+    "H": 8.0,
+    "gain_u": 1.4671723191075168,
+    "cost_u": 1.0515995223114005,
+    "retained_u_latent": 1.0000000000000007,
+    "retained_u_obs": 1.0000000000000002,
+    "gain_s": 0.30055812411058186,
+    "cost_s": 0.6988422541944896
+   },
+   {
+    "H": 9.0,
+    "gain_u": 2.059505699108464,
+    "cost_u": 1.512123203631817,
+    "retained_u_latent": 1.0000000000000002,
+    "retained_u_obs": 1.0,
+    "gain_s": 0.2731195951069687,
+    "cost_s": 0.7263579639560125
+   },
+   {
+    "H": 10.0,
+    "gain_u": 2.916202238393267,
+    "cost_u": 2.1791462560628796,
+    "retained_u_latent": 0.9999999999999998,
+    "retained_u_obs": 1.0,
+    "gain_s": 0.24967924847103984,
+    "cost_s": 0.7498681487507343
+   },
+   {
+    "H": 11.0,
+    "gain_u": 4.160364844963296,
+    "cost_u": 3.148938120036568,
+    "retained_u_latent": 0.9999999999999998,
+    "retained_u_obs": 1.0,
+    "gain_s": 0.22952429905930577,
+    "cost_s": 0.7701596130000348
+   },
+   {
+    "H": 12.0,
+    "gain_u": 5.975161096960865,
+    "cost_u": 4.5633075034634984,
+    "retained_u_latent": 0.9999999999999999,
+    "retained_u_obs": 1.0,
+    "gain_s": 0.212071854312699,
+    "cost_s": 0.7876962033149155
+   }
+  ],
+  "noise_channel_control": [
+   {
+    "H": 1.0,
+    "gain_u": 0.19069516993542004,
+    "cost_u": 0.0612419115921501,
+    "retained_u_latent": 0.9999179510166889,
+    "retained_u_obs": 0.9999352819921817,
+    "gain_s": 0.7219902985216972,
+    "cost_s": 0.2782112976245179
+   },
+   {
+    "H": 2.0,
+    "gain_u": 0.24437506632348688,
+    "cost_u": 0.10397179133432377,
+    "retained_u_latent": 0.9998784193230392,
+    "retained_u_obs": 0.9999234935942893,
+    "gain_s": 0.6218821296587644,
+    "cost_s": 0.37819534659900994
+   },
+   {
+    "H": 3.0,
+    "gain_u": 0.3180062352452468,
+    "cost_u": 0.162967547580812,
+    "retained_u_latent": 0.9998565559426458,
+    "retained_u_obs": 0.9999170500954631,
+    "gain_s": 0.5403336752470436,
+    "cost_s": 0.4598941855347624
+   },
+   {
+    "H": 4.0,
+    "gain_u": 0.4203943751280476,
+    "cost_u": 0.2439915667065849,
+    "retained_u_latent": 0.9996871548889028,
+    "retained_u_obs": 0.9998933952131902,
+    "gain_s": 0.47343481001022725,
+    "cost_s": 0.5267559421744803
+   },
+   {
+    "H": 5.0,
+    "gain_u": 0.5638730299887298,
+    "cost_u": 0.3575774164938049,
+    "retained_u_latent": 0.9993531599832458,
+    "retained_u_obs": 0.9998751990183158,
+    "gain_s": 0.41814189132032276,
+    "cost_s": 0.5819403319260157
+   },
+   {
+    "H": 6.0,
+    "gain_u": 0.7660806204830033,
+    "cost_u": 0.5181402686632371,
+    "retained_u_latent": 0.9980467638359033,
+    "retained_u_obs": 0.9998467048876987,
+    "gain_s": 0.37217323833778426,
+    "cost_s": 0.6277874165016009
+   },
+   {
+    "H": 7.0,
+    "gain_u": 1.0537365805334376,
+    "cost_u": 0.7462428408939777,
+    "retained_u_latent": 0.9901283310024604,
+    "retained_u_obs": 0.9998534927069893,
+    "gain_s": 0.3336713851201141,
+    "cost_s": 0.6662250540336669
+   },
+   {
+    "H": 8.0,
+    "gain_u": 1.4649169070028216,
+    "cost_u": 1.071837815185467,
+    "retained_u_latent": 0.25559692523314204,
+    "retained_u_obs": 0.9998451995490163,
+    "gain_s": 0.3012501641234491,
+    "cost_s": 0.6986146893061566
+   },
+   {
+    "H": 9.0,
+    "gain_u": 2.0561292499438713,
+    "cost_u": 1.5393839732219297,
+    "retained_u_latent": 0.022728774232349112,
+    "retained_u_obs": 0.9998509652546225,
+    "gain_s": 0.27374430394619526,
+    "cost_s": 0.726119745901672
+   },
+   {
+    "H": 10.0,
+    "gain_u": 2.9109929072988314,
+    "cost_u": 2.2145657298416292,
+    "retained_u_latent": 0.008995377772413205,
+    "retained_u_obs": 0.9998604990123554,
+    "gain_s": 0.250248981129902,
+    "cost_s": 0.7495423311908033
+   },
+   {
+    "H": 11.0,
+    "gain_u": 4.1531496747841805,
+    "cost_u": 3.1953824741116805,
+    "retained_u_latent": 0.005464740633146387,
+    "retained_u_obs": 0.9998595668638416,
+    "gain_s": 0.23004492819587002,
+    "cost_s": 0.7696634336424278
+   },
+   {
+    "H": 12.0,
+    "gain_u": 5.965020914500989,
+    "cost_u": 4.627126990287297,
+    "retained_u_latent": 0.004109910605269956,
+    "retained_u_obs": 0.9998572574297365,
+    "gain_s": 0.21255347404756453,
+    "cost_s": 0.787111494671517
+   }
+  ],
+  "H_threshold_noise_channels": 8
+ },
+ "bounded_buffer": [
+  {
+   "action_scale": 0.1,
+   "seed": 0,
+   "predictor": "rolled_out",
+   "n_windows": 156509,
+   "start_variance": 0.01690013347824593,
+   "first_frame": 1,
+   "per_step": 1,
+   "pooled": 1,
+   "cost_H12_first_frame": 2.1411750081253476,
+   "cost_H12_per_step": 0.8170534073118313,
+   "cost_H12_pooled": 0.9379970713521882
+  },
+  {
+   "action_scale": 0.1,
+   "seed": 0,
+   "predictor": "separate_per_step",
+   "n_windows": 156509,
+   "start_variance": 0.01690013347824593,
+   "first_frame": 1,
+   "per_step": 1,
+   "pooled": 1,
+   "cost_H12_first_frame": 2.100018980571207,
+   "cost_H12_per_step": 0.7964804571184261,
+   "cost_H12_pooled": 0.919967609412936
+  },
+  {
+   "action_scale": 0.1,
+   "seed": 1,
+   "predictor": "rolled_out",
+   "n_windows": 155317,
+   "start_variance": 0.016714274819261517,
+   "first_frame": 1,
+   "per_step": 1,
+   "pooled": 1,
+   "cost_H12_first_frame": 2.1701015018905645,
+   "cost_H12_per_step": 0.8200017361968018,
+   "cost_H12_pooled": 0.9409194486331871
+  },
+  {
+   "action_scale": 0.1,
+   "seed": 1,
+   "predictor": "separate_per_step",
+   "n_windows": 155317,
+   "start_variance": 0.016714274819261517,
+   "first_frame": 1,
+   "per_step": 1,
+   "pooled": 1,
+   "cost_H12_first_frame": 2.129245316551295,
+   "cost_H12_per_step": 0.7996393003798995,
+   "cost_H12_pooled": 0.9232048950285792
+  },
+  {
+   "action_scale": 0.2,
+   "seed": 0,
+   "predictor": "rolled_out",
+   "n_windows": 157073,
+   "start_variance": 0.029146976575574655,
+   "first_frame": 6,
+   "per_step": 9,
+   "pooled": 7,
+   "cost_H12_first_frame": 1.4425231992524823,
+   "cost_H12_per_step": 0.7971614652401063,
+   "cost_H12_pooled": 0.8926825171914635
+  },
+  {
+   "action_scale": 0.2,
+   "seed": 0,
+   "predictor": "separate_per_step",
+   "n_windows": 157073,
+   "start_variance": 0.029146976575574655,
+   "first_frame": 7,
+   "per_step": null,
+   "pooled": 10,
+   "cost_H12_first_frame": 1.371631786161015,
+   "cost_H12_per_step": 0.7477068453572512,
+   "cost_H12_pooled": 0.8488124947761952
+  },
+  {
+   "action_scale": 0.2,
+   "seed": 1,
+   "predictor": "rolled_out",
+   "n_windows": 154520,
+   "start_variance": 0.02973858487181532,
+   "first_frame": 6,
+   "per_step": 10,
+   "pooled": 7,
+   "cost_H12_first_frame": 1.4093086993322261,
+   "cost_H12_per_step": 0.7931760677225999,
+   "cost_H12_pooled": 0.8878895503272425
+  },
+  {
+   "action_scale": 0.2,
+   "seed": 1,
+   "predictor": "separate_per_step",
+   "n_windows": 154520,
+   "start_variance": 0.02973858487181532,
+   "first_frame": 7,
+   "per_step": null,
+   "pooled": 10,
+   "cost_H12_first_frame": 1.33792420524019,
+   "cost_H12_per_step": 0.742760469359019,
+   "cost_H12_pooled": 0.8429160492130099
+  },
+  {
+   "action_scale": 0.4,
+   "seed": 0,
+   "predictor": "rolled_out",
+   "n_windows": 122893,
+   "start_variance": 0.05868762205594893,
+   "first_frame": 10,
+   "per_step": null,
+   "pooled": 11,
+   "cost_H12_first_frame": 0.8956098197473004,
+   "cost_H12_per_step": 0.7753324293279896,
+   "cost_H12_pooled": 0.805254861972731
+  },
+  {
+   "action_scale": 0.4,
+   "seed": 0,
+   "predictor": "separate_per_step",
+   "n_windows": 122893,
+   "start_variance": 0.05868762205594893,
+   "first_frame": null,
+   "per_step": null,
+   "pooled": null,
+   "cost_H12_first_frame": 0.7848371946113043,
+   "cost_H12_per_step": 0.6692074591645639,
+   "cost_H12_pooled": 0.7056577014710611
+  },
+  {
+   "action_scale": 0.4,
+   "seed": 1,
+   "predictor": "rolled_out",
+   "n_windows": 124045,
+   "start_variance": 0.058826025804686786,
+   "first_frame": 11,
+   "per_step": null,
+   "pooled": 11,
+   "cost_H12_first_frame": 0.8843484287589257,
+   "cost_H12_per_step": 0.7765969671657263,
+   "cost_H12_pooled": 0.804369664734893
+  },
+  {
+   "action_scale": 0.4,
+   "seed": 1,
+   "predictor": "separate_per_step",
+   "n_windows": 124045,
+   "start_variance": 0.058826025804686786,
+   "first_frame": null,
+   "per_step": null,
+   "pooled": null,
+   "cost_H12_first_frame": 0.774848119327034,
+   "cost_H12_per_step": 0.670434586702182,
+   "cost_H12_pooled": 0.7047723518186418
+  },
+  {
+   "action_scale": 1.0,
+   "seed": 0,
+   "predictor": "rolled_out",
+   "n_windows": 9808,
+   "start_variance": 0.09244667823298622,
+   "first_frame": null,
+   "per_step": null,
+   "pooled": null,
+   "cost_H12_first_frame": 0.5655995252919064,
+   "cost_H12_per_step": 0.5636026311198773,
+   "cost_H12_pooled": 0.5664058459753799
+  },
+  {
+   "action_scale": 1.0,
+   "seed": 0,
+   "predictor": "separate_per_step",
+   "n_windows": 9808,
+   "start_variance": 0.09244667823298622,
+   "first_frame": null,
+   "per_step": null,
+   "pooled": null,
+   "cost_H12_first_frame": 0.4763334093403241,
+   "cost_H12_per_step": 0.472559657604074,
+   "cost_H12_pooled": 0.47701247193321133
+  },
+  {
+   "action_scale": 1.0,
+   "seed": 1,
+   "predictor": "rolled_out",
+   "n_windows": 9815,
+   "start_variance": 0.09574834032057969,
+   "first_frame": null,
+   "per_step": null,
+   "pooled": null,
+   "cost_H12_first_frame": 0.5451670083718384,
+   "cost_H12_per_step": 0.5667258163557048,
+   "cost_H12_pooled": 0.5660411863925265
+  },
+  {
+   "action_scale": 1.0,
+   "seed": 1,
+   "predictor": "separate_per_step",
+   "n_windows": 9815,
+   "start_variance": 0.09574834032057969,
+   "first_frame": null,
+   "per_step": null,
+   "pooled": null,
+   "cost_H12_first_frame": 0.458414151803426,
+   "cost_H12_per_step": 0.4752306554484211,
+   "cost_H12_pooled": 0.47596660539104446
+  }
+ ],
+ "sensitivity_to_P_u": [
+  {
+   "P_u": 0.03,
+   "H_obs_star": 8,
+   "H_lat_star": 2,
+   "discount_ordering_holds_H1_20": false,
+   "discounted_limit_u": 1.5751577408433375,
+   "discounted_limit_s": 0.46091672934775446
+  },
+  {
+   "P_u": 0.0625,
+   "H_obs_star": 6,
+   "H_lat_star": 5,
+   "discount_ordering_holds_H1_20": false,
+   "discounted_limit_u": 0.7615006758371583,
+   "discounted_limit_s": 0.46091672934775446
+  },
+  {
+   "P_u": 0.09,
+   "H_obs_star": 6,
+   "H_lat_star": 6,
+   "discount_ordering_holds_H1_20": false,
+   "discounted_limit_u": 0.5298922738228875,
+   "discounted_limit_s": 0.46091672934775446
+  },
+  {
+   "P_u": 0.1225,
+   "H_obs_star": 5,
+   "H_lat_star": 7,
+   "discount_ordering_holds_H1_20": true,
+   "discounted_limit_u": 0.3897852054834025,
+   "discounted_limit_s": 0.46091672934775446
+  },
+  {
+   "P_u": 0.25,
+   "H_obs_star": 3,
+   "H_lat_star": 9,
+   "discount_ordering_holds_H1_20": true,
+   "discounted_limit_u": 0.19132554402129484,
+   "discounted_limit_s": 0.46091672934775446
+  },
+  {
+   "P_u": 0.5,
+   "H_obs_star": 1,
+   "H_lat_star": 11,
+   "discount_ordering_holds_H1_20": true,
+   "discounted_limit_u": 0.09574243083550753,
+   "discounted_limit_s": 0.46091672934775446
+  },
+  {
+   "P_u": 1.0,
+   "H_obs_star": 1,
+   "H_lat_star": 13,
+   "discount_ordering_holds_H1_20": true,
+   "discounted_limit_u": 0.047891154968995604,
+   "discounted_limit_s": 0.46091672934775446
+  }
+ ],
+ "ep_idm": {
+  "rows": [
+   {
+    "H": 1,
+    "cost_gap": -0.21767923332079367,
+    "idm_gain": 0.24279108042860512,
+    "lambda_idm_star": 0.0,
+    "u_weight_at_lambda_1": 1.0,
+    "mc_lambda_idm_star": 0.0
+   },
+   {
+    "H": 2,
+    "cost_gap": -0.27573685282310423,
+    "idm_gain": 0.12162564024075913,
+    "lambda_idm_star": 0.0,
+    "u_weight_at_lambda_1": 1.0,
+    "mc_lambda_idm_star": 0.0
+   },
+   {
+    "H": 3,
+    "cost_gap": -0.2994727133067854,
+    "idm_gain": 0.0811317794577076,
+    "lambda_idm_star": 0.0,
+    "u_weight_at_lambda_1": 1.0,
+    "mc_lambda_idm_star": 0.0
+   },
+   {
+    "H": 4,
+    "cost_gap": -0.2860817545536995,
+    "idm_gain": 0.060865200311063,
+    "lambda_idm_star": 0.0,
+    "u_weight_at_lambda_1": 1.0,
+    "mc_lambda_idm_star": 0.0
+   },
+   {
+    "H": 5,
+    "cost_gap": -0.22890491537288515,
+    "idm_gain": 0.04869908949162493,
+    "lambda_idm_star": 0.0,
+    "u_weight_at_lambda_1": 1.0
+   },
+   {
+    "H": 6,
+    "cost_gap": -0.11622190679056121,
+    "idm_gain": 0.040585877841024805,
+    "lambda_idm_star": 0.0,
+    "u_weight_at_lambda_1": 1.0,
+    "mc_lambda_idm_star": 0.0
+   },
+   {
+    "H": 7,
+    "cost_gap": 0.07068062692656141,
+    "idm_gain": 0.03478958743002807,
+    "lambda_idm_star": 2.031660394614354,
+    "u_weight_at_lambda_1": 0.0
+   },
+   {
+    "H": 8,
+    "cost_gap": 0.3604875899936353,
+    "idm_gain": 0.0304417971102681,
+    "lambda_idm_star": 11.841862971750832,
+    "u_weight_at_lambda_1": 0.0,
+    "mc_lambda_idm_star": 11.865091818954319
+   },
+   {
+    "H": 9,
+    "cost_gap": 0.7963721436805414,
+    "idm_gain": 0.02705987818610045,
+    "lambda_idm_star": 29.429997363757725,
+    "u_weight_at_lambda_1": 0.0
+   },
+   {
+    "H": 10,
+    "cost_gap": 1.44279548341391,
+    "idm_gain": 0.024354175220136436,
+    "lambda_idm_star": 59.24222316594745,
+    "u_weight_at_lambda_1": 0.0,
+    "mc_lambda_idm_star": 59.49843802444619
+   },
+   {
+    "H": 11,
+    "cost_gap": 2.3957148288675683,
+    "idm_gain": 0.022140323250829905,
+    "lambda_idm_star": 108.20595533887553,
+    "u_weight_at_lambda_1": 0.0
+   },
+   {
+    "H": 12,
+    "cost_gap": 3.797897671590377,
+    "idm_gain": 0.020295391846309668,
+    "lambda_idm_star": 187.13103449051923,
+    "u_weight_at_lambda_1": 0.0,
+    "mc_lambda_idm_star": 188.2517966063786
+   },
+   {
+    "H": 13,
+    "cost_gap": 5.861905152822537,
+    "idm_gain": 0.01873426404994004,
+    "lambda_idm_star": 312.89754095471386,
+    "u_weight_at_lambda_1": 0.0
+   },
+   {
+    "H": 14,
+    "cost_gap": 8.904614910231418,
+    "idm_gain": 0.017396135632953866,
+    "lambda_idm_star": 511.87315954028423,
+    "u_weight_at_lambda_1": 0.0
+   },
+   {
+    "H": 15,
+    "cost_gap": 13.399132728913493,
+    "idm_gain": 0.016236413113665332,
+    "lambda_idm_star": 825.2520205731985,
+    "u_weight_at_lambda_1": 0.0
+   },
+   {
+    "H": 16,
+    "cost_gap": 20.05294078087067,
+    "idm_gain": 0.01522164919421386,
+    "lambda_idm_star": 1317.39606694479,
+    "u_weight_at_lambda_1": 0.0
+   },
+   {
+    "H": 17,
+    "cost_gap": 29.925677375138186,
+    "idm_gain": 0.014326265228001896,
+    "lambda_idm_star": 2088.8680265842013,
+    "u_weight_at_lambda_1": 0.0
+   },
+   {
+    "H": 18,
+    "cost_gap": 44.60684455184623,
+    "idm_gain": 0.013530365931752287,
+    "lambda_idm_star": 3296.795133024854,
+    "u_weight_at_lambda_1": 0.0
+   },
+   {
+    "H": 19,
+    "cost_gap": 66.48422253911522,
+    "idm_gain": 0.012818244032092927,
+    "lambda_idm_star": 5186.687222731854,
+    "u_weight_at_lambda_1": 0.0
+   },
+   {
+    "H": 20,
+    "cost_gap": 99.1497040364856,
+    "idm_gain": 0.012177333425006393,
+    "lambda_idm_star": 8142.152356022357,
+    "u_weight_at_lambda_1": 0.0
+   }
+  ],
+  "mixtures": [
+   {
+    "H": 8,
+    "lambda_idm_star": 11.841862971750832,
+    "u_share_at_lambda_8": 0.004954501908047905,
+    "u_share_at_1.05x_star": 0.007673614893618186,
+    "u_share_at_3x_star": 1.0
+   },
+   {
+    "H": 12,
+    "lambda_idm_star": 187.13103449051923,
+    "u_share_at_lambda_8": 0.0006165950018614823,
+    "u_share_at_1.05x_star": 0.007079457843841388,
+    "u_share_at_3x_star": 0.012882495516931323
+   },
+   {
+    "H": 20,
+    "lambda_idm_star": 8142.152356022357,
+    "u_share_at_lambda_8": 1.5488166189124828e-05,
+    "u_share_at_1.05x_star": 0.0014125375446227555,
+    "u_share_at_3x_star": 0.0024547089156850338
+   }
+  ]
+ },
+ "discount": [
+  {
+   "H": 1,
+   "cost_u": 0.060398420064074004,
+   "cost_s": 0.2780776533848677,
+   "mc_cost_u": 0.060329171872530944,
+   "mc_cost_s": 0.27798499216694783
+  },
+  {
+   "H": 2,
+   "cost_u": 0.09028230180574694,
+   "cost_s": 0.34916371670882546,
+   "mc_cost_u": 0.09030211333460382,
+   "mc_cost_s": 0.3487738855552043
+  },
+  {
+   "H": 3,
+   "cost_u": 0.1206425713383423,
+   "cost_s": 0.3939040474342675,
+   "mc_cost_u": 0.12074412172095832,
+   "mc_cost_s": 0.39355785860507597
+  },
+  {
+   "H": 4,
+   "cost_u": 0.15040698875069375,
+   "cost_s": 0.42141434388359655,
+   "mc_cost_u": 0.15057282650973977,
+   "mc_cost_s": 0.42128426418512377
+  },
+  {
+   "H": 5,
+   "cost_u": 0.1787071632903941,
+   "cost_s": 0.4379721903773821,
+   "mc_cost_u": 0.17893108466925214,
+   "mc_cost_s": 0.43795092185564183
+  },
+  {
+   "H": 6,
+   "cost_u": 0.20494291146016252,
+   "cost_s": 0.4477527267623045,
+   "mc_cost_u": 0.20517630262016578,
+   "mc_cost_s": 0.44775857164832744
+  },
+  {
+   "H": 7,
+   "cost_u": 0.2287792487183496,
+   "cost_s": 0.4534391448919923,
+   "mc_cost_u": 0.22903489180440897,
+   "mc_cost_s": 0.45346155721712433
+  },
+  {
+   "H": 8,
+   "cost_u": 0.25010097491435523,
+   "cost_s": 0.4567026528899587,
+   "mc_cost_u": 0.25038019609155443,
+   "mc_cost_s": 0.45672444094093123
+  },
+  {
+   "H": 9,
+   "cost_u": 0.2689516001209598,
+   "cost_s": 0.4585563696036527,
+   "mc_cost_u": 0.2692599840617497,
+   "mc_cost_s": 0.4585792008245529
+  },
+  {
+   "H": 10,
+   "cost_u": 0.2854752152331764,
+   "cost_s": 0.4596008494917805,
+   "mc_cost_u": 0.2858057539959776,
+   "mc_cost_s": 0.45962624188337353
+  },
+  {
+   "H": 11,
+   "cost_u": 0.2998701578235646,
+   "cost_s": 0.460185732555735,
+   "mc_cost_u": 0.30022036775393557,
+   "mc_cost_s": 0.46021250818629617
+  },
+  {
+   "H": 12,
+   "cost_u": 0.3123562872653119,
+   "cost_s": 0.4605117210200489,
+   "mc_cost_u": 0.31272631855069016,
+   "mc_cost_s": 0.46054021593473937
+  },
+  {
+   "H": 13,
+   "cost_u": 0.3231540617888613,
+   "cost_s": 0.46069277554528043,
+   "mc_cost_u": 0.32354139698217727,
+   "mc_cost_s": 0.4607223864746481
+  },
+  {
+   "H": 14,
+   "cost_u": 0.3324724487928077,
+   "cost_s": 0.4607930711423627,
+   "mc_cost_u": 0.3328739230905183,
+   "mc_cost_s": 0.46082288190594584
+  },
+  {
+   "H": 15,
+   "cost_u": 0.34050283314493635,
+   "cost_s": 0.4608485229900178,
+   "mc_cost_u": 0.34091727306693403,
+   "mc_cost_s": 0.4608784215434714
+  },
+  {
+   "H": 16,
+   "cost_u": 0.3474166996301071,
+   "cost_s": 0.4608791379607419,
+   "mc_cost_u": 0.34784155543088924,
+   "mc_cost_s": 0.46090908875592623
+  },
+  {
+   "H": 17,
+   "cost_u": 0.35336552666096405,
+   "cost_s": 0.4608960229314069,
+   "mc_cost_u": 0.3537987371327094,
+   "mc_cost_s": 0.4609259701544246
+  },
+  {
+   "H": 18,
+   "cost_u": 0.3584818711100714,
+   "cost_s": 0.4609053283777661,
+   "mc_cost_u": 0.3589223278987055,
+   "mc_cost_s": 0.4609352685333214
+  },
+  {
+   "H": 19,
+   "cost_u": 0.3628810154814404,
+   "cost_s": 0.460910453851882,
+   "mc_cost_u": 0.3633277349674253,
+   "mc_cost_s": 0.46094038238440976
+  },
+  {
+   "H": 20,
+   "cost_u": 0.36666280949983265,
+   "cost_s": 0.4609132758474459,
+   "mc_cost_u": 0.3671148923172236,
+   "mc_cost_s": 0.4609432081008104
+  }
+ ],
+ "decoupling": [
+  {
+   "decoupled": false,
+   "phi0": 0.2,
+   "u_weight": 9.818168722956124e-42,
+   "pole": 0.849935206896615
+  },
+  {
+   "decoupled": false,
+   "phi0": 0.4,
+   "u_weight": 2.7002705741443313e-40,
+   "pole": 0.8499352068966151
+  },
+  {
+   "decoupled": false,
+   "phi0": 0.785,
+   "u_weight": 5.888749578429392e-39,
+   "pole": 0.849935206896615
+  },
+  {
+   "decoupled": false,
+   "phi0": 1.2,
+   "u_weight": 3.635121567129591e-37,
+   "pole": 0.8499352068966152
+  },
+  {
+   "decoupled": true,
+   "phi0": 0.2,
+   "u_weight": 0.9999999999819325,
+   "pole": 1.2497085295211103
+  },
+  {
+   "decoupled": true,
+   "phi0": 0.4,
+   "u_weight": 1.0,
+   "pole": 1.2496782739009433
+  },
+  {
+   "decoupled": true,
+   "phi0": 0.785,
+   "u_weight": 1.0,
+   "pole": 1.2496879457945558
+  },
+  {
+   "decoupled": true,
+   "phi0": 1.2,
+   "u_weight": 1.0,
+   "pole": 1.2496901129062614
+  }
+ ],
+ "theorem2": {
+  "rows": [
+   {
+    "lam_cl": 0.95,
+    "K": -0.30000000000000004,
+    "P_u": 2.666666666666666,
+    "nmse_faithful": 0.3649103870452996,
+    "nmse_learned": 0.3040589571401933,
+    "pole_learned": 1.2188755223806178,
+    "b_learned": 0.8921530079137634,
+    "nmse_direct_multistep": 0.1662948431838388,
+    "nmse_stable_distractor": 0.7884817774781897,
+    "mc_nmse_faithful": 0.364250462719217,
+    "mc_nmse_learned": 0.30364526631009064,
+    "mc_pole_learned": 1.2189275051262343
+   },
+   {
+    "lam_cl": 0.7,
+    "K": -0.55,
+    "P_u": 0.5098039215686274,
+    "nmse_faithful": 1.9012281585497663,
+    "nmse_learned": 0.768961261682013,
+    "pole_learned": 0.9538490138670023,
+    "b_learned": 0.41487290313300024,
+    "nmse_direct_multistep": 0.4584562024957265,
+    "nmse_stable_distractor": 0.7884817774781897,
+    "mc_nmse_faithful": 1.9096294234836304,
+    "mc_nmse_learned": 0.7703098913427242,
+    "mc_pole_learned": 0.9528721772321198
+   },
+   {
+    "lam_cl": 0.3,
+    "K": -0.95,
+    "P_u": 0.2857142857142857,
+    "nmse_faithful": 3.3794530309552475,
+    "nmse_learned": 0.544253842446269,
+    "pole_learned": 0.872010563244467,
+    "b_learned": 0.5721257084035075,
+    "nmse_direct_multistep": 0.41990610871552875,
+    "nmse_stable_distractor": 0.7884817774781897,
+    "mc_nmse_faithful": 3.3772274987255666,
+    "mc_nmse_learned": 0.5441290278075261,
+    "mc_pole_learned": 0.8716688055692332
+   },
+   {
+    "lam_cl": 0.0,
+    "K": -1.25,
+    "P_u": 0.26,
+    "nmse_faithful": 3.710501491130458,
+    "nmse_learned": 0.3930446300296689,
+    "pole_learned": 0.8183985435090533,
+    "b_learned": 0.6422894624212873,
+    "nmse_direct_multistep": 0.32932235727206166,
+    "nmse_stable_distractor": 0.7884817774781897,
+    "mc_nmse_faithful": 3.7048974193996047,
+    "mc_nmse_learned": 0.3926690087306612,
+    "mc_pole_learned": 0.8183602886822238
+   }
+  ],
+  "sweep": [
+   {
+    "lam_cl": 0.0,
+    "pole_learned": 0.8183985435090533
+   },
+   {
+    "lam_cl": 0.05,
+    "pole_learned": 0.826641151897803
+   },
+   {
+    "lam_cl": 0.1,
+    "pole_learned": 0.8351432002736743
+   },
+   {
+    "lam_cl": 0.15,
+    "pole_learned": 0.8439228477018405
+   },
+   {
+    "lam_cl": 0.2,
+    "pole_learned": 0.8529933322528886
+   },
+   {
+    "lam_cl": 0.25,
+    "pole_learned": 0.8623590185949901
+   },
+   {
+    "lam_cl": 0.3,
+    "pole_learned": 0.872010563244467
+   },
+   {
+    "lam_cl": 0.35,
+    "pole_learned": 0.881920197776743
+   },
+   {
+    "lam_cl": 0.4,
+    "pole_learned": 0.8920390115250802
+   },
+   {
+    "lam_cl": 0.45,
+    "pole_learned": 0.902298875277094
+   },
+   {
+    "lam_cl": 0.5,
+    "pole_learned": 0.9126214702283515
+   },
+   {
+    "lam_cl": 0.55,
+    "pole_learned": 0.9229354483574261
+   },
+   {
+    "lam_cl": 0.6,
+    "pole_learned": 0.9332020505996302
+   },
+   {
+    "lam_cl": 0.65,
+    "pole_learned": 0.943452001951514
+   },
+   {
+    "lam_cl": 0.7,
+    "pole_learned": 0.9538490138670023
+   },
+   {
+    "lam_cl": 0.75,
+    "pole_learned": 0.9648353153760797
+   },
+   {
+    "lam_cl": 0.8,
+    "pole_learned": 0.977594162854659
+   },
+   {
+    "lam_cl": 0.85,
+    "pole_learned": 1.177484925205988
+   },
+   {
+    "lam_cl": 0.9,
+    "pole_learned": 1.2035445492191759
+   },
+   {
+    "lam_cl": 0.95,
+    "pole_learned": 1.2188755223806178
+   }
+  ],
+  "lam_cl_where_pole_is_1": 0.8376119607028686
+ },
+ "checks": [
+  {
+   "name": "T1 exact vs MC gains and costs agree within 4%",
+   "passed": true,
+   "detail": "max rel. error 0.0150"
+  },
+  {
+   "name": "T1 crossovers exist and MC finds the same integers",
+   "passed": true,
+   "detail": "exact H_obs*=5, H_lat*=7; MC H_obs*=5.0, H_lat*=7.0"
+  },
+  {
+   "name": "T1 dichotomy in the simulated 251-dim system (d=192)",
+   "passed": true,
+   "detail": "retained u, H=1 -> H=12: latent 0.999 -> 0.001, obs 0.003 -> 0.999"
+  },
+  {
+   "name": "T1 failure control: lam_u=0.95 gives no latent crossover",
+   "passed": true,
+   "detail": "H_lat*=None"
+  },
+  {
+   "name": "T1 negative control, M=100 < d-1, p=M+1 channels: u kept at every H",
+   "passed": true,
+   "detail": "min retained 1.0000"
+  },
+  {
+   "name": "T1 M=100 plus 150 noise-only channels: u is ejected once Cost_lat(u) > 1",
+   "passed": true,
+   "detail": "exact threshold H=8; retained at H=1 1.000, at H=12 0.004"
+  },
+  {
+   "name": "T1 pooled-variance edge case: cost stays bounded and no crossover up to H=60",
+   "passed": true,
+   "detail": "max pooled cost 0.0260, limit 0.0204, value at H=300 0.0204"
+  },
+  {
+   "name": "T1 per-step whitening of unbounded trajectories also has no crossover up to H=60",
+   "passed": true,
+   "detail": "max per-step cost 0.0202"
+  },
+  {
+   "name": "T1 bounded buffer, actions at 0.2x default: crossover at H > 1 under all three whitening scopes",
+   "passed": true,
+   "detail": "H_lat* (first_frame, per_step, pooled; two seeds) = [6, 9, 7, 6, 10, 7]"
+  },
+  {
+   "name": "T1 bounded buffer: no crossover by H=12 at default actions, u already loses at H=1 at 0.1x",
+   "passed": true,
+   "detail": "default [None, None, None, None, None, None]; 0.1x [1, 1, 1, 1, 1, 1]"
+  },
+  {
+   "name": "EP-IDM weight grows like lam_u^(2H)",
+   "passed": true,
+   "detail": "ratio at H=40->41 1.5625 vs lam_u^2=1.5625; log-slope over H=14..20 0.4605 vs 0.4463"
+  },
+  {
+   "name": "EP-IDM exact vs MC lambda* within 6% (H=8,10,12)",
+   "passed": true,
+   "detail": "[(11.84, np.float64(11.87)), (59.24, np.float64(59.5)), (187.13, np.float64(188.25))]"
+  },
+  {
+   "name": "EP-IDM gain is bounded by Var(a)/H",
+   "passed": true,
+   "detail": "H=1..20"
+  },
+  {
+   "name": "T3 discount 0.55 keeps Cost(u) < Cost(s) for H=1..20 (exact and MC)",
+   "passed": true,
+   "detail": "smallest margin 0.0943"
+  },
+  {
+   "name": "T3 failure control: gamma=0.9 > lam_u^-2 breaks the ordering by H=20",
+   "passed": true,
+   "detail": "first H=8"
+  },
+  {
+   "name": "T3 exact threshold gamma*: ordering holds just below it and fails just above (H=1..400)",
+   "passed": true,
+   "detail": "gamma*=0.56552 (0.56905 without observation noise), lam_u^-2=0.64"
+  },
+  {
+   "name": "T2 exact vs MC: errors within 3%, pole within 0.02",
+   "passed": true,
+   "detail": "4 closed-loop poles"
+  },
+  {
+   "name": "T2 learned predictor beats the faithful one and has a smaller pole at every lam_cl",
+   "passed": true,
+   "detail": "poles 1.219, 0.954, 0.872, 0.818"
+  },
+  {
+   "name": "T2 for lam_cl <= 0.7: faithful costs more than the distractor, learned costs less, pole looks stable",
+   "passed": true,
+   "detail": "holds for 0.70, 0.30, 0.00"
+  },
+  {
+   "name": "T2 failure control: without feedback (K=0) and noise the true pole is recovered",
+   "passed": true,
+   "detail": "pole 1.25000"
+  },
+  {
+   "name": "T2 pole bias grows monotonically with feedback on lam_cl = 0, 0.05, ..., 0.95",
+   "passed": true,
+   "detail": "pole 0.818 at 0 to 1.219 at 0.95; crosses 1 at lam_cl=0.8376"
+  },
+  {
+   "name": "T3 decoupling: at H=12 every start ends on u with stop-grad, on s without",
+   "passed": true,
+   "detail": "u weight: decoupled [1.0, 1.0, 1.0, 1.0], full [0.0, 0.0, 0.0, 0.0]"
+  }
+ ],
+ "qualifications": [
+  {
+   "claim": "Negative control: no ejection when M < d - r_u",
+   "statement": "If the observation has exactly M + r_u <= d independent directions, no mode is ejected at any H. If it has at least d, the unstable mode is ejected once Cost_lat(u;H) exceeds the cost of the d-th cheapest direction, which is at most 1 for whitened noise.",
+   "finding": "True when the observation has only M + r_u independent directions. If it also has noise-only directions, isotropic whitening can fill spare latent dimensions with amplified noise at cost 1, and u is still ejected once Cost_lat(u;H) > 1.",
+   "evidence": {
+    "H_threshold_noise": 8,
+    "retained_u_H12_with_noise_channels": 0.004109910605269956,
+    "retained_u_H12_without": 0.9999999999999999
+   }
+  },
+  {
+   "claim": "Longer horizons eject the unstable mode under isotropic whitening",
+   "finding": "For unbounded trajectories this needs unit variance enforced at the window's first frame (sigreg_scope=first_frame). Pooled whitening (Toso & LeCun) and per-step whitening both divide the growing error by a growing variance, and the reversal does not occur. The scopes agree when frame variance is bounded; see the bounded-buffer check.",
+   "evidence": {
+    "pooled_cost_limit_u": 0.020363173770300728,
+    "max_pooled_cost_u": 0.025995043219627503,
+    "H_lat_star_pooled": null,
+    "max_per_step_cost_u": 0.020228950970680278,
+    "H_lat_star_per_step": null
+   }
+  },
+  {
+   "claim": "With bounded frame variance, pooled whitening also shows the Theorem 1 crossover",
+   "statement": "In a buffer with resets, all three whitening scopes can show the crossover, but only for intermediate action strength relative to process noise.",
+   "finding": "Not confirmed at the default parameters. Only windows that stay in bounds are kept, which limits the error the unstable mode can build up. Strong actions leave it well predicted at every H; weak actions make it lose already at H=1. first_frame shows the crossover earliest and per_step latest.",
+   "evidence": {
+    "default_actions": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "actions_0_2x": [
+     6,
+     9,
+     7,
+     6,
+     10,
+     7
+    ],
+    "actions_0_1x": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "claim": "lambda_IDM*(H) is the EP-IDM weight needed to keep the unstable mode",
+   "statement": "Among encoders with one mode per coordinate, keeping u needs weight at least lambda_IDM*(H) = (Cost_lat(u;H) - Cost_lat(s;H))_+ / Gain_IDM(u;H), and lambda_IDM*(H+1)/lambda_IDM*(H) -> lam_u^2.",
+   "finding": "It is where a coordinate dedicated to u ties with one dedicated to a distractor. When mixed coordinates are allowed, the optimum below and well above that weight can be a distractor coordinate with a trace of u, so lambda* is necessary but not sufficient at long H. State the corollary for dedicated coordinates, or prove the mixed case.",
+   "evidence": [
+    {
+     "H": 8,
+     "lambda_idm_star": 11.841862971750832,
+     "u_share_at_lambda_8": 0.004954501908047905,
+     "u_share_at_1.05x_star": 0.007673614893618186,
+     "u_share_at_3x_star": 1.0
+    },
+    {
+     "H": 12,
+     "lambda_idm_star": 187.13103449051923,
+     "u_share_at_lambda_8": 0.0006165950018614823,
+     "u_share_at_1.05x_star": 0.007079457843841388,
+     "u_share_at_3x_star": 0.012882495516931323
+    },
+    {
+     "H": 20,
+     "lambda_idm_star": 8142.152356022357,
+     "u_share_at_lambda_8": 1.5488166189124828e-05,
+     "u_share_at_1.05x_star": 0.0014125375446227555,
+     "u_share_at_3x_star": 0.0024547089156850338
+    }
+   ]
+  },
+  {
+   "claim": "gamma < lam_u^-2 keeps Cost_gamma(u;H) < Cost_gamma(s;H)",
+   "statement": "Given Cost_lat(u;1) < Cost_lat(s;1), the ordering holds for every H iff gamma <= gamma*, where gamma* is the unique root of the H -> infinity cost difference. Without observation noise, gamma* = (q - r)/(q lam_u^2 - r lam_s^2) with q = 1 - lam_s^2 and r = sigma_u^2/P_u. Always gamma* < lam_u^-2.",
+   "finding": "gamma < lam_u^-2 makes the discounted cost finite, not smaller. Without observation noise the ordering as H grows needs (sigma_u^2/P_u)/(1-gamma lam_u^2) < (1-lam_s^2)/(1-gamma lam_s^2).",
+   "evidence": {
+    "gamma_star": 0.5655176752441539,
+    "gamma_star_noiseless": 0.5690461452601453,
+    "gamma_star_at_P_u_0_0625": 0.4759040045433677,
+    "P_u": 0.0625,
+    "gamma": 0.55,
+    "first_H_violated": 8,
+    "limit_u": 0.7615006758371583,
+    "limit_s": 0.46091672934775446
+   }
+  },
+  {
+   "claim": "Feedback leakage makes the learned pole look stable",
+   "statement": "In the tested system the learned pole is below lam_u at every lam_cl and falls as feedback gets stronger. It drops below 1 only under strong enough feedback.",
+   "finding": "At lam_cl=0.95 the learned pole is still above 1 and the faithful predictor already costs less than the distractor. Monotonicity is checked on a grid for one parameter set, not proved.",
+   "evidence": {
+    "lam_cl": 0.95,
+    "pole_learned": 1.2188755223806178,
+    "nmse_faithful": 0.3649103870452996,
+    "nmse_stable_distractor": 0.7884817774781897,
+    "lam_cl_where_pole_is_1": 0.8376119607028686
+   }
+  }
+ ],
+ "n_passed": 22,
+ "n_failed": 0,
+ "wall_seconds": 31.914708614349365
+}

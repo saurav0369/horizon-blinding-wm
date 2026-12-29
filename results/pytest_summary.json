@@ -1,0 +1,7 @@
+{
+ "command": "pytest -q",
+ "passed": 73,
+ "skipped": 0,
+ "failed": 0,
+ "seconds": 56.007
+}

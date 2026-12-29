@@ -1,0 +1,387 @@
+import time
+from dataclasses import replace
+
+import numpy as np
+import pytest
+import torch
+from sklearn.linear_model import RidgeCV
+
+from src.envs import distractor_cartpole as E
+from src.eval import probes_and_lqr as P
+from src.models import world_models as W
+from src.seeding import seed_everything
+from src.theory import linear_analysis as L
+from src.train import TrainConfig, train
+
+U, S = L.default_modes()
+
+
+# ------------------------------------------------------------------- theory
+def test_one_step_values_by_hand():
+    # start variance 0.1225, noise 0.0064, obs noise 0.0004
+    v = 0.1225 + 0.0004
+    err = 1.25 ** 2 * (0.1225 * 0.0004 / v) + 0.0064 + 0.0004
+    assert L.cost_lat(U, 1) == pytest.approx(err / v, rel=1e-12)
+    assert L.gain_obs(U, 1) == pytest.approx(1.25 ** 2 * 0.1225 ** 2 / v, rel=1e-12)
+
+
+@pytest.mark.parametrize("m", [U, S])
+@pytest.mark.parametrize("H", [1, 5, 12])
+def test_cost_formula_matches_independent_regression(m, H):
+    o, a = L.closed_loop_maps(m.lam, m.b, 0.0, m.P, m.sig2, m.va or 1.0, m.so2, H)
+    assert L.direct_multistep_nmse(o, a) == pytest.approx(L.cost_lat(m, H), rel=1e-9)
+
+
+def test_crossovers_and_sign_reversal():
+    assert L.first_crossover(lambda H: L.gain_obs(U, H), lambda H: L.gain_obs(S, H)) == 5
+    assert L.first_crossover(lambda H: L.cost_lat(U, H), lambda H: L.cost_lat(S, H)) == 7
+    stable = replace(U, lam=0.95)
+    assert L.first_crossover(lambda H: L.cost_lat(stable, H), lambda H: L.cost_lat(S, H)) is None
+
+
+def test_pooled_variance_removes_latent_crossover():
+    assert L.first_crossover(lambda H: L.cost_lat_pooled(U, H), lambda H: L.cost_lat(S, H)) is None
+    assert L.cost_lat_pooled(U, 300) == pytest.approx(L.pooled_cost_limit(U), rel=0.01)
+
+
+def test_simulated_selection_with_and_without_excess_distractors():
+    big = L.mc_mode_selection(U, S, 40, 25, 12, 20000, 0)
+    assert big[0]["retained_u_latent"] > 0.9 and big[11]["retained_u_latent"] < 0.1
+    assert big[0]["retained_u_obs"] < 0.1 and big[11]["retained_u_obs"] > 0.9
+    small = L.mc_mode_selection(U, S, 15, 25, 12, 20000, 1)
+    assert min(r["retained_u_latent"] for r in small) > 0.999
+    noisy = L.mc_mode_selection(U, S, 15, 25, 12, 20000, 2, n_noise=25)
+    assert noisy[11]["retained_u_latent"] < 0.1
+
+
+def test_idm_weight_growth():
+    lam = [L.lambda_idm_star(U, S, H) for H in (3, 30, 31)]
+    assert lam[0] == 0 and lam[2] / lam[1] == pytest.approx(1.25 ** 2, rel=0.01)
+
+
+def test_discount_ordering_and_its_limits():
+    ok = lambda u, g: all(L.cost_lat(u, H, g) < L.cost_lat(S, H, g) for H in range(1, 21))
+    assert ok(U, 0.55)
+    assert not ok(U, 0.9)                          # gamma above lam_u^-2
+    assert not ok(replace(U, P=0.0625), 0.55)      # gamma below lam_u^-2 is not enough
+
+
+def test_exact_discount_threshold():
+    g = L.discount_threshold(U, S)
+    ok = lambda q: all(L.cost_lat(U, H, q) < L.cost_lat(S, H, q) for H in range(1, 401))
+    assert 0.55 < g < 1.25 ** -2 and ok(g - 0.002) and not ok(g + 0.002)
+    u, s = replace(U, so2=0.0), replace(S, so2=0.0)
+    assert L.discount_threshold(u, s) == pytest.approx(L.discount_threshold_noiseless(u, s), abs=1e-9)
+
+
+def test_whitening_scopes_in_the_unbounded_model():
+    first = L.first_crossover
+    assert first(lambda H: L.cost_lat_per_step(U, H), lambda H: L.cost_lat(S, H)) is None
+    stationary = L.Mode.stationary(0.9, 1.0, 0.01)
+    for H in (1, 6):
+        assert L.cost_lat(stationary, H) == pytest.approx(L.cost_lat_per_step(stationary, H)) == \
+            pytest.approx(L.cost_lat_pooled(stationary, H))
+
+
+def test_bounded_buffer_crossover_depends_on_action_strength():
+    run = lambda c: L.mc_bounded_buffer(replace(U, b=c), S, 12, 40000, 0)["rolled_out"]
+    mid, full = run(0.2), run(1.0)
+    assert all(v["crossover"] is not None and v["crossover"] > 1 for v in mid.values())
+    assert all(v["crossover"] is None for v in full.values())
+
+
+def test_feedback_shortcut_shrinks_the_learned_pole():
+    rows = [L.theorem2_row(c, 1.25, 1.0, .01, .0025, .25, 12, .85, 1.0) for c in (.95, .7, .3, 0.)]
+    poles = [r["pole_learned"] for r in rows]
+    assert poles == sorted(poles, reverse=True) and poles[0] > 1 > poles[1]
+    assert all(r["nmse_learned"] < r["nmse_faithful"] for r in rows)
+    o, a = L.closed_loop_maps(1.25, 1.0, 0.0, .26, .01, .25, 1e-10, 12)
+    assert L.best_rollout_pole(o, a)[0] == pytest.approx(1.25, abs=1e-3)
+
+
+def test_encoder_decoupling_selects_the_unstable_mode():
+    (full, _), (sg, pole) = L.encoder_descent(U, S, 12, [(False, 0.785), (True, 0.785)], steps=300)
+    assert full < 0.05 and sg > 0.95 and pole == pytest.approx(1.25, abs=0.02)
+
+
+# -------------------------------------------------------------- environment
+def test_unstable_pole_matches_closed_form():
+    w = np.sqrt(9.8 / (0.5 * (4 / 3 - 0.1 / 1.1)))
+    for skip in (1, 5):
+        assert E.true_unstable_pole(E.EnvConfig(frame_skip=skip)) == pytest.approx(np.exp(w * .02 * skip), rel=1e-5)
+
+
+def test_passive_dynamics_conserve_energy_and_push_has_the_right_sign():
+    cfg = E.EnvConfig()
+
+    def energy(s):
+        x, xd, th, thd = s.T
+        m, l = E.M_POLE, E.HALF_LEN
+        ke = .5 * (E.M_CART + m) * xd ** 2 + m * l * xd * thd * np.cos(th) + 2 / 3 * m * l ** 2 * thd ** 2
+        return ke + m * E.G * l * np.cos(th)
+
+    s = np.array([[0., .3, .2, .5], [0., -.5, -1., 1.]])
+    e0 = energy(s)
+    for _ in range(100):
+        s = E.physics_step(s, np.zeros(2), cfg)
+    assert np.allclose(energy(s), e0, rtol=1e-4)
+    s = E.physics_step(np.zeros((1, 4)), np.ones(1), cfg)[0]
+    assert s[1] > 0 and s[3] < 0          # cart pushed right, pole tips left
+
+
+def test_rendered_pole_leans_towards_positive_theta():
+    s = np.zeros((2, 4)); s[:, 2] = [0.4, -0.4]
+    img = E.render(s, np.full((2, 3, 64, 64), 0.6, np.float32)).astype(float)
+    red = np.clip(img[:, 0] - img[:, 1], 0, None)
+    col = (red.sum(1) * np.arange(64)).sum(1) / red.sum((1, 2))
+    assert col[0] > 36 and col[1] < 27
+
+
+@pytest.mark.parametrize("lam_cl", [0.95, 0.70, 0.30, 0.0])
+def test_controller_places_the_pole(lam_cl):
+    cfg = E.EnvConfig()
+    A, B = E.linearize(cfg)
+    ev = np.linalg.eigvals(A + B @ E.controller_gain(cfg, lam_cl))
+    assert np.abs(ev - lam_cl).min() < 1e-4 and np.abs(ev).max() < 1
+
+
+@pytest.mark.parametrize("mode,M", [("none", 0), ("low", 4), ("high", 338)])
+def test_renderer_shape_and_speed(mode, M):
+    f = E.DistractorField(mode)
+    assert f.dim == M
+    rng = np.random.default_rng(0)
+    s, z = rng.normal(size=(64, 4)) * .2, rng.normal(size=(64, M))
+    img = E.render(s, f.render(z))
+    assert img.shape == (64, 3, 64, 64) and img.dtype == np.uint8 and img.std() > 1
+    best = min(_timed(lambda: E.render(s, f.render(z))) for _ in range(5)) / 64
+    assert best < 3e-3, f"{best * 1e3:.2f} ms per frame"
+
+
+def _timed(fn):
+    t = time.perf_counter(); fn(); return time.perf_counter() - t
+
+
+def test_high_mode_background_rank_exceeds_latent_width():
+    f = E.DistractorField("high")
+    x = f.render(np.random.default_rng(0).normal(size=(1200, f.dim))).reshape(1200, -1)
+    ev = np.linalg.svd(x - x.mean(0), compute_uv=False) ** 2
+    assert int((np.cumsum(ev) / ev.sum() < 0.95).sum()) + 1 >= 192
+
+
+def test_dataset_is_bounded_deterministic_and_windows_stay_in_episode():
+    a, b = (E.collect(E.EnvConfig(distractor_mode="low"), 1000, 3) for _ in range(2))
+    assert all(np.array_equal(getattr(a, k), getattr(b, k)) for k in ("frames", "states", "actions", "latents"))
+    assert len(a.states) == 1000
+    assert np.abs(a.states[:, 2]).max() <= E.THETA_LIMIT and np.abs(a.states[:, 0]).max() <= E.X_LIMIT
+    t = a.windows(4)
+    assert (a.episode[t - 1] == a.episode[t + 4]).all()
+    nxt = E.physics_step(a.states[t], a.actions[t].astype(float), E.EnvConfig())
+    assert np.abs(nxt - a.states[t + 1]).max() < 1e-6
+
+
+def test_distractors_are_ar1_with_the_configured_pole():
+    d = E.collect(E.EnvConfig(distractor_mode="high"), 2000, 0)
+    t = d.windows(1)
+    x, y = d.latents[t], d.latents[t + 1]
+    assert (x * y).sum() / (x * x).sum() == pytest.approx(0.94, abs=0.01)
+    assert x.std() == pytest.approx(1, abs=0.03)
+
+
+def test_angular_velocity_needs_two_frames():
+    """Ridge on raw pixels: the 9-channel input reveals thetadot, one frame does not."""
+    n = 1800
+    rng = np.random.default_rng(0)
+    s = rng.uniform(-1, 1, (n, 4)) * np.array([0.1, 0.3, 0.1, 1.0])
+    bg = np.full((n, 3, 64, 64), 0.6, np.float32)
+    nxt = E.physics_step(s, rng.uniform(-1, 1, n), E.EnvConfig())
+    f0, f1 = E.render(s, bg), E.render(nxt, bg)
+    obs = W.make_obs(torch.from_numpy(f0), torch.from_numpy(f1)).numpy()
+    pool = lambda x: x.reshape(n, x.shape[1], 32, 2, 32, 2).mean((3, 5)).reshape(n, -1)
+    tr = np.arange(n) < 1400
+    r2 = {}
+    for name, x in (("nine", obs), ("one", obs[:, 3:6])):
+        X = pool(x); X = X[:, X.std(0) > 1e-6]
+        r2[name] = RidgeCV(alphas=np.logspace(-4, 2, 7)).fit(X[tr], nxt[tr, 3]).score(X[~tr], nxt[~tr, 3])
+    assert r2["nine"] > 0.9 and r2["one"] < 0.3, r2
+
+
+# ------------------------------------------------------------------- models
+def _batch(H=3, B=8, device="cpu"):
+    g = torch.Generator().manual_seed(0)
+    return (torch.randint(0, 256, (B, H + 2, 3, 64, 64), dtype=torch.uint8, generator=g).to(device),
+            (torch.rand(B, H, generator=g) * 2 - 1).to(device))
+
+
+def _model(mode, **kw):
+    seed_everything(0)
+    return W.WorldModel(W.ModelConfig(mode=mode, dim=32, horizon=3, **kw))
+
+
+def _gmax(module):
+    return max((0.0 if p.grad is None else float(p.grad.abs().max())) for p in module.parameters())
+
+
+def test_encoder_size_and_shape():
+    e = W.Encoder(192)
+    assert e(torch.zeros(2, 9, 64, 64)).shape == (2, 192)
+    assert 1.2e6 < sum(p.numel() for p in e.parameters()) < 1.8e6
+
+
+@pytest.mark.parametrize("predictor", ["linear", "mlp"])
+@pytest.mark.parametrize("mode", W.MODES)
+def test_every_module_gets_gradient(mode, predictor):
+    m = _model(mode, predictor=predictor)
+    out = m.loss(*_batch())
+    out["total"].backward()
+    assert torch.isfinite(out["total"]) and out["pred_h"].shape == (3,)
+    for name, child in m.named_children():
+        assert _gmax(child) > 0, name
+
+
+@pytest.mark.parametrize("mode,blocked", [("jepa_sg", True), ("jepa_sigreg", False)])
+def test_stop_grad_blocks_only_the_encoder_beyond_one_step(mode, blocked):
+    m = _model(mode)
+    m.loss(*_batch())["pred_h"][1:].sum().backward()
+    assert (_gmax(m.encoder) == 0) is blocked
+    assert _gmax(m.predictor) > 0
+    m.zero_grad()
+    m.loss(*_batch())["pred_h"][0].backward()
+    assert _gmax(m.encoder) > 0 and _gmax(m.predictor) > 0
+
+
+def test_stop_grad_keeps_loss_values_and_the_full_one_step_encoder_gradient():
+    a, b = _model("jepa_sigreg"), _model("jepa_sg")
+    pa, pb = a.loss(*_batch())["pred_h"], b.loss(*_batch())["pred_h"]
+    assert torch.allclose(pa, pb, rtol=1e-5)
+    pa[0].backward(); pb[0].backward()
+    for x, y in zip(a.encoder.parameters(), b.encoder.parameters()):
+        assert torch.allclose(x.grad, y.grad, rtol=1e-3, atol=1e-7)
+
+
+def test_discount_weights():
+    w = _model("jepa_discount").horizon_weights()
+    assert torch.allclose(w, torch.tensor([1, .55, .55 ** 2]) / (1 + .55 + .55 ** 2))
+
+
+@pytest.mark.parametrize("reg", [W.sigreg, W.cov_whiten, W.vicreg])
+def test_regularisers_prefer_isotropic_unit_variance(reg):
+    torch.manual_seed(0)
+    z = torch.randn(4000, 16)
+    base = reg(z)
+    corr = z.clone(); corr[:, 1:] = z[:, :1]
+    assert reg(z * 0.1) > 5 * base and reg(corr) > 5 * base
+
+
+@pytest.mark.parametrize("scope,steps", [("per_step", [0, 1, 2, 3]), ("first_frame", [0]), ("pooled", [0, 1, 2, 3])])
+def test_scope_selects_the_regularised_frames(scope, steps):
+    torch.manual_seed(0)
+    z = torch.randn(50, 4, 6, requires_grad=True)
+    W.cov_whiten(W.scoped(z, scope)).backward()
+    assert [h for h in range(4) if z.grad[:, h].abs().max() > 0] == steps
+
+
+@pytest.mark.parametrize("reg", [W.sigreg, W.cov_whiten])
+def test_scopes_differ_when_variance_changes_along_the_window(reg):
+    """Frames with variance 0.5 and 1.5: white when pooled, not white at any step."""
+    torch.manual_seed(0)
+    z = torch.randn(20000, 2, 4) * torch.tensor([0.5, 1.5]).sqrt()[None, :, None]
+    per, first, pool = (float(reg(W.scoped(z, s))) for s in W.SCOPES)
+    assert pool < 0.2 * per and pool < 0.2 * first
+    one = torch.stack([reg(z[:, h]) for h in (0, 1)]).mean()
+    assert per == pytest.approx(float(one), rel=0.2 if reg is W.sigreg else 1e-4)
+
+
+def test_cov_whiten_value_by_hand():
+    z = torch.tensor([[1., 0.], [-1., 0.], [0., 2.], [0., -2.]]) + torch.tensor([3., 0.])
+    # Cov = diag(2/3, 8/3), mean = (3, 0)
+    want = ((2 / 3 - 1) ** 2 + (8 / 3 - 1) ** 2) / 2 + 9 / 2
+    assert float(W.cov_whiten(z)) == pytest.approx(want, rel=1e-6)
+
+
+@pytest.mark.parametrize("scope", W.SCOPES)
+@pytest.mark.parametrize("reg_type", ["sigreg", "cov_whiten"])
+def test_every_scope_and_regulariser_trains(reg_type, scope):
+    m = _model("jepa_sigreg", reg_type=reg_type, sigreg_scope=scope)
+    out = m.loss(*_batch())
+    (m.cfg.reg_weight * out["reg"]).backward()
+    assert out["reg"] > 0 and _gmax(m.encoder) > 0 and _gmax(m.predictor) == 0
+
+
+# --------------------------------------------------------------- evaluation
+def test_whitening_diagnostics():
+    rng = np.random.default_rng(0)
+    white = P.whitening(rng.normal(size=(50000, 8)))
+    assert white["cov_frob_err"] < 0.05 and white["cov_eff_rank"] > 7.9
+    flat = P.whitening(rng.normal(size=(50000, 8)) * np.r_[2.0, np.zeros(7)])
+    assert flat["cov_eff_rank"] == pytest.approx(1) and flat["cov_eig_min"] == 0
+    assert flat["cov_frob_err"] == pytest.approx(np.sqrt((9 + 7) / 8), rel=0.03)
+
+
+def test_refit_and_lqr_on_a_known_linear_latent():
+    cfg = E.EnvConfig(distractor_mode="none")
+    A, B = E.linearize(cfg)
+    rng = np.random.default_rng(0)
+    T = np.linalg.qr(rng.normal(size=(4, 4)))[0]
+    s, a = rng.normal(size=(500, 4)), rng.uniform(-1, 1, 500)
+    Ar, Br, full = P.refit_dynamics(s @ T.T, a, (s @ A.T + a[:, None] * B.T) @ T.T)
+    assert full and P.pole_error(Ar, E.true_unstable_pole(cfg))["pole_error"] < 1e-6
+    K, how = P.lqr_gain(Ar, Br)
+    assert how == "dare"
+    r = P.run_rollouts(lambda p, c, st: -((st @ T.T) @ K.T)[:, 0], cfg, 50, 300, needs_frames=False)
+    assert r["lqr_success_rate"] == 1.0 and r["lqr_mfs"] > 0.99
+
+
+def test_reference_controllers():
+    r = P.reference_controllers(E.EnvConfig(), 50, 300)
+    assert r["true_state_lqr"]["lqr_success_rate"] == r["true_state_lqr"]["lqr_held_rate"] == 1.0
+    z = r["zero_action"]
+    # the end-state rule is fooled by a free pole that swings round; held_rate is not
+    assert z["lqr_held_rate"] == 0.0 and z["lqr_success_rate"] > 0 and z["lqr_mfs"] < 0.7
+
+
+def test_lqr_survives_an_uncontrollable_unstable_mode():
+    K, how = P.lqr_gain(np.diag([1.1, 1.05]), np.array([[1.0], [0.0]]))
+    assert how == "finite_horizon" and np.isfinite(K).all() and abs(1.1 - K[0, 0]) < 1
+
+
+def test_probe_reports_information_and_its_absence():
+    rng = np.random.default_rng(0)
+    Z = rng.normal(size=(2000, 8)); Y = np.stack([Z[:, 0] + .1 * rng.normal(size=2000), rng.normal(size=2000)], 1)
+    r = P.probe_r2(Z[:1500], Y[:1500], Z[1500:], Y[1500:])
+    assert r[0] > 0.97 and abs(r[1]) < 0.05
+
+
+def test_probe_penalty_respects_episodes():
+    """Targets constant within an episode and unrelated to the features must not
+    look predictable, and must not drag R^2 far below zero."""
+    rng = np.random.default_rng(0)
+    g = np.repeat(np.arange(60), 30)
+    Z = rng.normal(size=(60, 40))[g] + 0.1 * rng.normal(size=(1800, 40))
+    Y = rng.normal(size=(60, 3))[g]
+    tr = g < 48
+    fit = lambda grp: P.probe_r2(Z[tr], Y[tr], Z[~tr], Y[~tr], grp).mean()
+    assert fit(g[tr]) > -0.15 and fit(g[tr]) > fit(None) + 0.2
+
+
+# ----------------------------------------------------------------- training
+def _train(device, mode, seed=0):
+    seed_everything(seed)
+    d = E.collect(E.EnvConfig(distractor_mode="low"), 400, 0)
+    return train(W.ModelConfig(mode=mode, dim=32, horizon=2),
+                 TrainConfig(epochs=2, batch_size=32, device=device, anchor_horizon=4), d, log=lambda *_: None)
+
+
+def test_cpu_training_is_deterministic_and_evaluates():
+    (m, i), (_, j) = _train("cpu", "jepa_sigreg"), _train("cpu", "jepa_sigreg")
+    assert [h["total"] for h in i["history"]] == [h["total"] for h in j["history"]]
+    cfg = E.EnvConfig(distractor_mode="low")
+    r = P.evaluate(m, E.collect(cfg, 400, 9), cfg, n_rollouts=4, steps=10)
+    assert np.isfinite(r["encoder_retention"]["r2_unstable"])
+    assert 0 <= r["latent_lqr"]["refit"]["lqr_mfs"] <= 1
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
+@pytest.mark.parametrize("mode", W.MODES)
+def test_fp16_training_on_cuda(mode):
+    _, info = _train("cuda", mode)
+    assert np.isfinite(info["history"][-1]["total"]) and info["skipped_amp_steps"] < info["steps"]
